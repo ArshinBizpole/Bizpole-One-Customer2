@@ -8,11 +8,9 @@
   - leads tagged utm_source=meta → lead source "Facebook/Instagram"
 
   FLOW
-    1. Brand name → GET /api/trademark/search (public, throttled, cached; top 10)
-       → instant risk verdict + closest marks (first 2 visible, rest blurred).
-    2. Name + WhatsApp + state (+ optional business type / logo) →
-       POST /api/trademark/whatsapp-report: server re-runs the SAME search (same
-       cache key: limit 10, no classes → no second registry credit), scores it,
+    1. Brand name → straight to the report form (no preview search, no verdict).
+    2. Name + WhatsApp + state (+ optional business type) →
+       POST /api/trademark/whatsapp-report: the server runs the search, scores it,
        raises the CRM lead for a new customer and sends the report on WhatsApp.
 
   TRACKING — put this in each Meta ad › Tracking › URL parameters:
@@ -124,7 +122,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .cta:active{transform:translateY(5px);box-shadow:0 2px 0 var(--cta-d),0 6px 14px -6px rgba(245,197,24,.5)}
 .cta:disabled{opacity:.85;cursor:wait}
 .cta.dark{background:var(--mid);color:#fff;box-shadow:0 7px 0 #000}
-.cta.wa{background:#25d366;color:#06301a;box-shadow:0 7px 0 #128c4a}
+.cta.wa-btn{background:#25d366;color:#06301a;box-shadow:0 7px 0 #128c4a}
 .spin{display:inline-block;width:22px;height:22px;border:3px solid rgba(19,18,26,.2);border-top-color:var(--mid);border-radius:50%;animation:sp .7s linear infinite}
 .spin.sm{width:14px;height:14px;border-width:2px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -143,7 +141,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .hdr-in{display:flex;align-items:center;justify-content:space-between;height:72px}
 .logo{display:block;height:28px;width:auto}
 .hdr-call{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1.5px solid var(--line);border-radius:999px;background:rgba(255,255,255,.06);color:#fff;font-size:14px;font-weight:600;text-decoration:none}
-.hdr-call svg{width:16px;height:16px;color:var(--gold)}
+.hdr-call svg{width:20px;height:20px}
+.hdr-call:hover{border-color:#25d366;background:rgba(37,211,102,.12)}
 
 /* Hero */
 .hero{position:relative;overflow:hidden;background:var(--mid);color:#fff;padding:96px 0 48px}
@@ -227,46 +226,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .results{position:relative;min-height:100svh;padding:92px 0 72px;background:var(--mid);color:#fff}
 .back{min-height:44px;margin-bottom:20px;padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.07);color:#fff;font-size:14px;font-weight:600}
 .back:hover{background:var(--gold);color:var(--mid)}
-.scan{padding:24px 20px;border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s both}
-.scan-name{position:relative;overflow:hidden;padding:26px 16px;border:2px dashed #bdb7a6;border-radius:14px;text-align:center}
-.scan-name span{font-family:var(--display);font-size:clamp(28px,9vw,44px);font-weight:800;letter-spacing:-.02em;word-break:break-word}
-.laser{position:absolute;left:0;right:0;height:3px;background:var(--coral);box-shadow:0 0 14px 4px rgba(235,107,94,.55);animation:laser .9s ease-in-out infinite alternate}
-@keyframes laser{from{top:6%}to{top:88%}}
-.scan-bar{height:8px;margin:22px 0;overflow:hidden;border-radius:99px;background:var(--paper2)}
-.scan-bar i{display:block;height:100%;background:var(--mid);transform-origin:left;animation:bar 2.6s ease-in-out both}
-@keyframes bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.scan ul{display:grid;gap:12px;list-style:none}
-.scan li{display:flex;align-items:center;gap:12px;color:#9a97a6;font-size:15px}
-.scan li span{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1.5px solid #cfcabb;border-radius:50%;font-size:12px;font-weight:800}
-.scan li.now,.scan li.done{color:var(--mid)}
-.scan li.now{font-weight:600}
-.scan li.done span{background:var(--mint);border-color:var(--mint);color:#fff}
 
 .verdict{display:grid;gap:18px}
-.rs{position:relative;overflow:hidden;padding:22px 20px 24px;border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s both}
-.stamp-box{position:relative;display:grid;place-items:center;width:100%;max-width:300px;margin:6px auto 22px}
-.stamp{width:100%;animation:stamp .3s cubic-bezier(.6,0,.9,.4) .35s both}
-@keyframes stamp{from{opacity:0;transform:scale(2.8) rotate(-26deg)}to{opacity:1;transform:rotate(-7deg)}}
-.stamp-ring{position:absolute;width:60%;aspect-ratio:1;border:4px solid var(--c);border-radius:50%;opacity:0;pointer-events:none;animation:ring .8s ease-out .6s}
-@keyframes ring{from{opacity:.7;transform:scale(.5)}to{opacity:0;transform:scale(2.4)}}
-.rs.shake{animation:rise .6s both,shake .3s linear .62s}
-@keyframes shake{20%,60%{transform:translateX(7px)}40%,80%{transform:translateX(-7px)}}
-.rs-body{text-align:center}
-.rs h2{margin:8px 0;font-size:clamp(26px,7.5vw,36px)}
-.rs p{max-width:430px;margin:0 auto;color:var(--ink2)}
-.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:320px;margin:20px auto 0}
-.seg{display:block;height:12px;border-radius:6px;background:var(--paper2)}
-.seg.on{background:var(--c);transform-origin:left;animation:segIn .3s ease-out both;animation-delay:calc(var(--i)*90ms + .7s)}
-@keyframes segIn{from{transform:scaleX(0)}to{transform:none}}
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
-.chips .big{padding:7px 14px;border-radius:999px;background:var(--mid);color:#fff;font-size:13px}
-.chips .big b{color:var(--gold)}
-.st{display:inline-block;padding:5px 12px;border-radius:999px;background:var(--paper2);color:var(--mid);font-size:12px;font-style:normal;font-weight:700;text-transform:capitalize;white-space:nowrap}
-.st-registered{background:#d6f0e3}
-.st-objected{background:#fbd9d5}
-.st-pending{background:#f9e9b8}
-.st-ended{background:#e4e2ea;color:#55525f}
-.rs-fine{margin-top:16px!important;font-size:12.5px;color:#6a6776!important}
 
 .lead-card{padding:24px 20px;border-top:6px solid var(--cta);border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s .15s both}
 .lead h3{margin-bottom:8px;font-size:26px}
@@ -280,12 +241,6 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .two{display:grid;gap:0 12px}
 .phone{display:flex;align-items:center;gap:8px}
 .phone span{display:grid;place-items:center;height:56px;margin-top:6px;padding:0 14px;border-radius:14px;background:var(--paper2);font-weight:700}
-.logo-add{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:8px 14px;border:1.5px dashed #bdb7a6;border-radius:12px;background:transparent;font-size:14px;font-weight:600;color:var(--mid)}
-.logo-add svg{width:18px;height:18px}
-.logo-chip{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:8px 10px;border-radius:12px;background:#fff;border:1.5px solid #cfcabb;font-size:14px}
-.logo-chip img{width:34px;height:34px;object-fit:contain;border-radius:6px;background:var(--paper)}
-.logo-chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.logo-chip button{width:32px;height:32px;border:0;border-radius:8px;background:var(--paper2);font-size:18px;line-height:1}
 .lead .cta{margin-top:6px}
 .lead .err{text-align:center}
 .fine{margin-top:16px;text-align:center;color:#6a6776;font-size:13px}
@@ -307,17 +262,6 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .sent .cta+.cta{margin-top:16px}
 .sent .alt-note{margin-top:14px;font-size:13.5px;color:#6a6776}
 
-.ledger{padding:18px 18px 22px;border:1px solid var(--line);border-radius:22px;background:var(--mid2);animation:rise .6s .3s both}
-.ledger-t{margin-bottom:6px;font-family:var(--display);font-size:17px;font-weight:800}
-.lrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
-.lrow .lm{display:flex;align-items:center;gap:12px;min-width:0}
-.lrow .lg{display:grid;place-items:center;flex:none;width:40px;height:40px;overflow:hidden;border-radius:10px;background:var(--mid3);font-family:var(--display);font-weight:800;color:var(--gold)}
-.lrow .lg img{width:100%;height:100%;object-fit:contain;background:#fff}
-.lrow b{display:block;font-size:16px;overflow-wrap:anywhere}
-.lrow small{font-size:13px;color:var(--soft)}
-.lr{display:grid;justify-items:end;gap:4px;text-align:right}
-.lrow.blur{filter:blur(6px);user-select:none;pointer-events:none}
-.more{margin-top:18px;text-align:center;color:var(--gold);font-size:15px;font-weight:600}
 
 /* Sections */
 .sheet{position:relative;z-index:2;margin-top:-30px;padding:56px 0;border-radius:30px 30px 0 0;background:var(--mist);color:var(--mid)}
@@ -358,6 +302,15 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 .stars{display:flex;gap:3px;margin-bottom:12px;color:var(--gold)}
 .stars svg{width:16px;height:16px}
 .snap.t figure{display:flex;flex-direction:column}
+.snap.t{scroll-behavior:smooth;padding-bottom:6px}
+.rv-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:18px}
+.rv-arrow{display:grid;place-items:center;width:46px;height:46px;border:1.5px solid var(--line);border-radius:50%;background:rgba(255,255,255,.06);color:#fff;transition:background .2s,color .2s,opacity .2s}
+.rv-arrow:hover:not(:disabled){background:var(--gold);color:var(--mid);border-color:var(--gold)}
+.rv-arrow:disabled{opacity:.3;cursor:default}
+.rv-arrow svg{width:20px;height:20px}
+.rv-dots{display:flex;gap:8px}
+.rv-dots button{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.25);transition:width .3s,background .3s}
+.rv-dots button[aria-current=true]{width:28px;background:var(--gold)}
 .rv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .rv-top .stars{margin:0}
 .rv-tag{padding:3px 10px;border-radius:999px;background:rgba(231,190,87,.14);color:var(--gold);font-size:12px;font-weight:700;white-space:nowrap}
@@ -411,13 +364,15 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
   .hero{padding:124px 0 76px}
   .sub{font-size:19px}
   .snap{display:grid;grid-template-columns:repeat(3,1fr);margin-inline:0;padding:6px 0 0;overflow:visible}
-  .snap>*,.snap.t>*{flex:none}
+  .snap>*{flex:none}
+  /* Reviews stay a scroller: 2 per view on tablets, 3 on desktop */
+  .snap.t{display:flex;overflow-x:auto;padding:6px 0 6px}
+  .snap.t>*{flex:0 0 calc((100% - 14px)/2)}
   .stats{grid-template-columns:repeat(4,1fr)}
   .tl-box{max-width:560px}
   .sticky{display:none}
   .verdict{grid-template-columns:1.1fr .9fr;align-items:start}
   .verdict.solo{grid-template-columns:minmax(0,560px);justify-content:center}
-  .ledger{grid-column:1/-1}
   .sheet{margin-top:-44px;padding:88px 0;border-radius:44px 44px 0 0}
   .sheet h2,.steps h2,.proof h2,.faqs h2{max-width:18ch}
 }
@@ -433,6 +388,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
   .wa-wrap{width:min(100%,420px);margin-top:20px}
   .wa-body{min-height:330px}
   .rosette{width:760px;height:760px;top:20px;right:-160px}
+  .snap.t>*{flex-basis:calc((100% - 28px)/3)}
 }
 @media (prefers-reduced-motion:reduce){
   *,*:before,*:after{animation:none!important;transition:none!important}
@@ -493,7 +449,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
 <header class="hdr">
   <div class="wrap hdr-in">
     <img class="logo" src="/trademark-search/img/bizpole-white.webp" alt="Bizpole" width="101" height="28">
-    <a class="hdr-call" href="tel:+919539995533"><svg aria-hidden="true"><use href="#i-phone"/></svg>Call us</a>
+    <a class="hdr-call" href="https://wa.me/919539995533?text=Hi%20Bizpole%2C%20I%20want%20to%20check%20my%20trademark" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#25d366" d="M16 2C8.3 2 2 8.2 2 15.8c0 2.7.8 5.2 2.2 7.4L2 30l7-2.2c2.1 1.2 4.5 1.8 7 1.8 7.7 0 14-6.2 14-13.8S23.7 2 16 2z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.5.1-2.4-.2-.5-.2-1.3-.4-2.2-.8-3.8-1.6-6.3-5.4-6.5-5.7-.2-.2-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.4 1-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.5 1.1 2.7.1.2.1.4 0 .6-.1.2-.2.4-.3.6l-.5.6c-.2.2-.4.4-.2.7.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.2.8-.1.2-.3.9-1.1 1.2-1.4.2-.4.5-.3.8-.2.3.1 2.1 1 2.5 1.2.4.2.6.3.7.4.1.2.1.9-.1 1.8z"/></svg>WhatsApp</a>
   </div>
 </header>
 
@@ -577,40 +533,16 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
   </div>
 </section>
 
-<!-- ================= RESULTS (checking → verdict) ================= -->
+<!-- ================= REPORT FORM (after the brand name) ================= -->
 <section class="results" id="results" aria-live="polite" hidden>
   <div class="wrap"><button class="back" id="back" type="button">← Check another name</button></div>
 
-  <!-- Checking -->
-  <div class="wrap" id="scan-v">
-    <div class="scan">
-      <div class="scan-name"><span id="scan-q" data-noi18n></span><i class="laser"></i></div>
-      <div class="scan-bar"><i></i></div>
-      <ul id="scan-steps">
-        <li><span></span>Searching the Indian Trademark Registry</li>
-        <li><span></span>Matching similar sounds and spellings</li>
-        <li><span></span>Scoring conflict risk in every class</li>
-      </ul>
-    </div>
-  </div>
-
-  <!-- Verdict -->
-  <div class="wrap" id="verdict-v" hidden>
-    <div class="verdict">
-      <article class="rs" id="rs">
-        <div class="stamp-box"><i class="stamp-ring"></i><div id="stamp"></div></div>
-        <div class="rs-body">
-          <h2 id="rs-head" tabindex="-1"></h2>
-          <p id="rs-body"></p>
-          <div class="meter" id="meter"></div>
-          <div class="chips" id="chips"></div>
-          <p class="rs-fine">A quick check of the closest registry matches. Your WhatsApp report has the full picture.</p>
-        </div>
-      </article>
-
+  <!-- Report form only (no preview search) -->
+  <div class="wrap" id="verdict-v">
+    <div class="verdict solo">
       <div class="lead-card" id="lead-card">
         <form class="lead" id="lead" novalidate>
-          <h3 id="lead-h">Get the full report on WhatsApp</h3>
+          <h3 id="lead-h" tabindex="-1">Get the full report on WhatsApp</h3>
           <p id="lead-p"></p>
           <label>Your name
             <input id="f-name" name="name" maxlength="100" autocomplete="name" placeholder="Full name" required>
@@ -644,9 +576,6 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
               </select>
             </label>
           </div>
-          <button type="button" class="logo-add" id="logo-add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>Add your logo too <small>(optional)</small></button>
-          <div class="logo-chip" id="logo-chip" hidden><img id="logo-img" alt=""><span id="logo-name" data-noi18n></span><button type="button" id="logo-x" aria-label="Remove logo">&times;</button></div>
-          <input type="file" id="logo-file" accept="image/png,image/jpeg" hidden>
           <div class="hp" aria-hidden="true"><label>Company website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>
           <button class="cta" id="lead-btn" type="submit"><span id="lead-txt">Send me the report</span></button>
           <p class="err" id="err2" role="alert" hidden></p>
@@ -662,16 +591,11 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
             <div><p class="k">Probability of registration</p><p class="v" id="score-v"></p><p class="why" id="score-why" hidden></p></div>
           </div>
           <a class="cta" id="sent-report" href="#" hidden>View full report →</a>
-          <a class="cta wa" href="https://wa.me/919539995533" target="_blank" rel="noopener">Chat with an expert now</a>
+          <a class="cta wa-btn" href="https://wa.me/919539995533" target="_blank" rel="noopener">Chat with an expert now</a>
           <p class="alt-note" id="sent-alt" hidden>Open the report link we sent you on WhatsApp to see every match.</p>
         </div>
       </div>
 
-      <div class="ledger" id="ledger">
-        <p class="ledger-t">Closest marks in the registry</p>
-        <div id="rows"></div>
-        <p class="more" id="more" hidden></p>
-      </div>
     </div>
   </div>
 </section>
@@ -759,8 +683,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     <span class="tl-track" aria-hidden="true"><i class="tl-fill" id="tl-fill"></i></span>
     <ol class="tl" id="tl">
       <li><span class="node"><svg aria-hidden="true"><use href="#i-type"/></svg></span><div><h3>Type your brand name</h3><p>No sign-up, no payment. We search the registry as you submit.</p></div></li>
-      <li><span class="node"><svg aria-hidden="true"><use href="#i-gauge"/></svg></span><div><h3>See your risk straight away</h3><p>A clear verdict, the match count and the closest marks.</p></div></li>
-      <li><span class="node"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><div><h3>Get the full report on WhatsApp</h3><p>An expert reviews it and tells you what to do next.</p></div></li>
+      <li><span class="node"><svg aria-hidden="true"><use href="#i-gauge"/></svg></span><div><h3>Tell us where to send it</h3><p>Your name and WhatsApp number. No payment, no sign-up.</p></div></li>
+      <li><span class="node"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><div><h3>Get the full report on WhatsApp</h3><p>Risk score, matching marks and an expert’s advice on what to do next.</p></div></li>
     </ol>
     </div>
     <button class="cta" type="button" data-cta>Check my name</button>
@@ -779,7 +703,12 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
       <div><b>2019</b><span>in business since</span></div>
     </div>
     <!-- Real reviews from admin Settings › Customer Reviews (GET /api/customer-reviews/public); trademark clients first -->
-    <div class="snap t" id="reviews" hidden></div>
+    <div class="snap t" id="reviews" role="region" aria-roledescription="carousel" aria-label="Customer reviews" tabindex="0" hidden></div>
+    <div class="rv-nav" id="rv-nav" hidden>
+      <button type="button" class="rv-arrow" id="rv-prev" aria-label="Previous reviews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <div class="rv-dots" id="rv-dots"></div>
+      <button type="button" class="rv-arrow" id="rv-next" aria-label="Next reviews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
   </div>
 </section>
 
@@ -978,15 +907,15 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     }, { threshold: .25 }).observe(wa);
   })();
 
-  // ---- States: idle (hero) → checking → verdict ----
-  var hero = $("hero"), results = $("results"), scanV = $("scan-v"), verdictV = $("verdict-v");
-  var current = { q: "", preview: null }, logo = null, state = "idle";
+  // ---- States: idle (hero) → form ----
+  // No preview search: the brand name goes straight to the WhatsApp report form;
+  // the registry is searched once, when the form is sent.
+  var hero = $("hero"), results = $("results");
+  var current = { q: "" }, state = "idle";
   function setState(s) {
     state = s;
     hero.hidden = s !== "idle";
     results.hidden = s === "idle";
-    scanV.hidden = s !== "checking";
-    verdictV.hidden = s !== "done";
     window.scrollTo(0, 0);
     stickyCheck();
   }
@@ -995,28 +924,13 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     var q = String(raw || "").replace(/\s+/g, " ").trim();
     if (q.length < 2) { err0.textContent = t("Type your brand name to check it."); err0.hidden = false; input.focus(); return; }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-    current = { q: q, preview: null };
+    current = { q: q };
     track("trademark_search", { search_type: "WORD_MARK", how: how || "typed" }, "Search", true);
-    // checking view
-    $("scan-q").textContent = q;
-    var steps = $("scan-steps").children;
-    function mark(n) { for (var i = 0; i < steps.length; i++) { steps[i].className = i < n ? "done" : i === n ? "now" : ""; steps[i].firstChild.innerHTML = i < n ? "✓" : i === n ? '<em class="spin sm"></em>' : ""; } }
-    mark(0);
-    setState("checking");
-    var t1 = setTimeout(function () { mark(1); }, 850), t2 = setTimeout(function () { mark(2); }, 1700);
-    var minWait = new Promise(function (r) { setTimeout(r, REDUCED ? 600 : 2600); });
-    var url = BASE + "/api/trademark/search?type=WORD_MARK&limit=10&q=" + encodeURIComponent(q);
-    var fetchP = fetch(url).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
-      .catch(function () { return { ok: false, status: 0, j: {} }; });
-    Promise.all([fetchP, minWait]).then(function (a) {
-      clearTimeout(t1); clearTimeout(t2); mark(3);
-      if (state !== "checking" || current.q !== q) return; // went back meanwhile
-      var res = a[0];
-      var data = res.ok && res.j && res.j.data ? res.j.data : null;
-      current.preview = data;
-      if (!data) track("tm_preview_error", { status: res.status });
-      showVerdict(q, data);
-    });
+    resetLead();
+    $("lead-p").textContent = t("Every match, who owns it, which class, and an expert’s advice on “{q}”. Free.", { q: q });
+    setState("form");
+    track("tm_popup_open", { search_type: "WORD_MARK" }, "TMPopupOpen");
+    setTimeout(function () { $("lead-h").focus({ preventScroll: true }); }, 60);
   }
 
   checkForm.addEventListener("submit", function (e) { e.preventDefault(); startCheck(input.value, "typed"); });
@@ -1036,101 +950,8 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
   }
   document.querySelectorAll("[data-cta]").forEach(function (b) { b.addEventListener("click", goCheck); });
 
-  // ---- Verdict from the preview (top 10 of the public search) ----
-  var DEAD = /abandon|refus|withdr|expir|remov|reject|lapsed|cancel/i;
-  function bucket(s) {
-    s = String(s || "");
-    if (DEAD.test(s)) return "ended";
-    if (/regist/i.test(s)) return "registered";
-    if (/object|oppos/i.test(s)) return "objected";
-    return "pending";
-  }
-  var BUCKET_LABEL = { registered: "Registered", objected: "Objected", pending: "Pending", ended: "Ended" };
-  function normName(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
-  var RISK = {
-    High:   { n: 5, color: "#EB6B5E", stamp: "CONFLICT FOUND", sub: "HIGH RISK",   head: "This name is likely to clash",  body: "Similar marks are already registered in your space. Filing it as it is could get an objection." },
-    Medium: { n: 3, color: "#D55020", stamp: "NEEDS REVIEW",   sub: "MEDIUM RISK", head: "Some close matches turned up", body: "It’s not a clear stop, but an expert should look at the close matches before you commit." },
-    Low:    { n: 1, color: "#2E9E6F", stamp: "LOOKS CLEAR",    sub: "LOW RISK",    head: "No close matches so far",      body: "Few similar marks found. Have an expert confirm before you file or print anything." }
-  };
-  function riskOf(q, items) {
-    var live = items.filter(function (it) { return bucket(it.status) !== "ended"; });
-    var exact = live.filter(function (it) { return normName(it.wordMark) === normName(q); });
-    var reg = live.filter(function (it) { return bucket(it.status) === "registered"; });
-    if (exact.length || reg.length >= 3) return "High";
-    if (live.length) return "Medium";
-    return "Low";
-  }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
-  function stampSvg(text, sub, color) {
-    text = esc(text); sub = esc(sub);
-    var fs = Math.min(40, Math.floor(250 / (text.length * 0.64)));
-    return '<svg class="stamp" viewBox="0 0 300 140" role="img" aria-label="' + text + '. ' + sub + '"><defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%">' +
-      '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.6" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs>' +
-      '<g filter="url(#rough)"><rect x="6" y="6" width="288" height="128" rx="14" fill="none" stroke="' + color + '" stroke-width="7"/><rect x="16" y="16" width="268" height="108" rx="8" fill="none" stroke="' + color + '" stroke-width="2"/>' +
-      '<text x="150" y="76" text-anchor="middle" fill="' + color + '" font-size="' + fs + '" font-weight="800" letter-spacing=".5" font-family="Bricolage Grotesque, sans-serif">' + text + '</text>' +
-      '<text x="150" y="106" text-anchor="middle" fill="' + color + '" font-size="14" font-weight="700" letter-spacing="2.5" font-family="DM Sans, sans-serif">' + sub + '</text></g></svg>';
-  }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-
-  function renderRows(items, unlocked) {
-    var rows = $("rows"); rows.textContent = "";
-    items.forEach(function (it, i) {
-      var r = el("div", "lrow" + (!unlocked && i >= 2 ? " blur" : ""));
-      if (!unlocked && i >= 2) r.setAttribute("aria-hidden", "true");
-      var lm = el("div", "lm"), lg = el("span", "lg");
-      if (it.image) { var im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = it.image; im.onerror = function () { lg.textContent = (it.wordMark || "?").charAt(0).toUpperCase(); }; lg.appendChild(im); }
-      else lg.textContent = (it.wordMark || "?").charAt(0).toUpperCase();
-      var tx = el("div"); tx.appendChild(el("b", null, it.wordMark || t("(Logo mark)")));
-      tx.appendChild(el("small", null, it.proprietorName || (it.applicationNumber ? t("App. {n}", { n: it.applicationNumber }) : "")));
-      lm.appendChild(lg); lm.appendChild(tx);
-      var lr = el("div", "lr"), b = bucket(it.status);
-      var st = el("i", "st st-" + b, it.status || t(BUCKET_LABEL[b])); st.title = it.status || "";
-      lr.appendChild(st); lr.appendChild(el("small", null, t("Class {c}", { c: it.classNumber || "—" })));
-      r.appendChild(lm); r.appendChild(lr); rows.appendChild(r);
-    });
-  }
-
-  function showVerdict(q, data) {
-    var rs = $("rs"), ledger = $("ledger"), leadP = $("lead-p");
-    rs.parentNode.classList.toggle("solo", !data);
-    if (data) {
-      var items = data.results || [], total = data.count != null ? data.count : items.length;
-      var risk = riskOf(q, items), R = RISK[risk];
-      rs.hidden = false;
-      rs.style.setProperty("--c", R.color);
-      rs.classList.toggle("shake", risk === "High" && !REDUCED);
-      $("stamp").innerHTML = stampSvg(t(R.stamp), t(R.sub), R.color);
-      $("rs-head").textContent = t(R.head);
-      $("rs-body").textContent = t(R.body);
-      var m = $("meter"); m.textContent = ""; m.setAttribute("aria-label", t("{r} risk", { r: t(risk) }));
-      for (var i = 0; i < 5; i++) { var s = el("i", "seg" + (i < R.n ? " on" : "")); s.style.setProperty("--i", i); m.appendChild(s); }
-      var chips = $("chips"); chips.textContent = "";
-      var big = el("span", "big"); var bb = el("b", null, Number(total).toLocaleString("en-IN"));
-      big.appendChild(bb); big.appendChild(document.createTextNode(" " + t("results for “{q}”", { q: q })));
-      chips.appendChild(big);
-      var counts = {};
-      items.forEach(function (it) { var b = bucket(it.status); counts[b] = (counts[b] || 0) + 1; });
-      ["registered", "objected", "pending", "ended"].forEach(function (b) {
-        if (counts[b]) chips.appendChild(el("span", "st st-" + b, counts[b] + " " + t(BUCKET_LABEL[b]).toLowerCase()));
-      });
-      leadP.textContent = t("Every match, who owns it, which class, and an expert’s advice on “{q}”. Free.", { q: q });
-      if (items.length) {
-        ledger.hidden = false;
-        renderRows(items, false);
-        var more = $("more"), rest = Math.max(0, total - 2);
-        more.hidden = !rest;
-        more.textContent = rest === 1 ? t("1 more match is in your WhatsApp report.") : t("{n} more matches are in your WhatsApp report.", { n: rest.toLocaleString("en-IN") });
-      } else ledger.hidden = true;
-      track("tm_preview_result", { risk: risk, matches: total });
-    } else {
-      // Preview unavailable (busy / network): go straight to the report form.
-      rs.hidden = true; ledger.hidden = true;
-      leadP.textContent = t("We couldn’t show a quick preview just now. Leave your number and we’ll send the full check for “{q}” on WhatsApp, free.", { q: q });
-    }
-    setState("done");
-    track("tm_popup_open", { search_type: "WORD_MARK", preview: !!data }, "TMPopupOpen");
-    setTimeout(function () { var h = data ? $("rs-head") : $("lead-h"); if (h.focus) h.focus({ preventScroll: true }); }, 60);
-  }
 
   // ---- Lead form → /api/trademark/whatsapp-report ----
   var lead = $("lead"), err2 = $("err2"), mob = $("f-mobile"), btn = $("lead-btn"), btnTxt = $("lead-txt");
@@ -1147,19 +968,6 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     else if (d.length > 10 && d.charAt(0) === "0") d = d.slice(1);
     mob.value = d.slice(0, 10);
   });
-  // Optional logo → name + logo (composite) search in the full report
-  var fileIn = $("logo-file");
-  $("logo-add").addEventListener("click", function () { fileIn.click(); });
-  fileIn.addEventListener("change", function () {
-    var f = fileIn.files && fileIn.files[0]; if (!f) return;
-    if (!/^image\/(png|jpeg)$/.test(f.type)) { fileIn.value = ""; return fail(t("Choose your logo as a PNG or JPG image.")); }
-    if (f.size > 2 * 1024 * 1024) { fileIn.value = ""; return fail(t("Logo must be 2 MB or smaller.")); }
-    logo = f;
-    $("logo-img").src = URL.createObjectURL(f); $("logo-name").textContent = f.name;
-    $("logo-chip").hidden = false; $("logo-add").hidden = true;
-    track("tm_logo_added", {});
-  });
-  $("logo-x").addEventListener("click", function () { logo = null; fileIn.value = ""; $("logo-chip").hidden = true; $("logo-add").hidden = false; });
 
   function resetLead() {
     lead.hidden = false; $("sent").hidden = true; err2.hidden = true;
@@ -1183,14 +991,13 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     fd.append("mobile", m);
     fd.append("state", st);
     if (lead.constitution.value) fd.append("constitution", lead.constitution.value);
-    // Same params as the preview (WORD_MARK, limit 10, no classes) → server cache hit, no extra credit.
     fd.append("q", q);
-    if (logo) fd.append("image", logo); else fd.append("type", "WORD_MARK");
+    fd.append("type", "WORD_MARK");
     fd.append("limit", "10");
     fd.append("attribution", JSON.stringify(attr));
 
     btn.disabled = true; btnTxt.innerHTML = '<span class="spin" aria-label="' + esc(t("Sending")) + '"></span>';
-    track("tm_report_submit", { search_type: logo ? "COMPOSITE" : "WORD_MARK", state: st }, "TMReportSubmit");
+    track("tm_report_submit", { search_type: "WORD_MARK", state: st }, "TMReportSubmit");
     fetch(BASE + "/api/trademark/whatsapp-report", { method: "POST", body: fd })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
       .then(function (res) {
@@ -1199,7 +1006,7 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
         sent(res.j, name, m);
         // reportUrl comes back only when this request created the customer (= a new CRM lead)
         var isNew = !!res.j.reportUrl, score = res.j.assessment && res.j.assessment.probability;
-        var p = { lead_source: "trademark_whatsapp", form: "trademark-search-lp", search_type: logo ? "COMPOSITE" : "WORD_MARK", state: st,
+        var p = { lead_source: "trademark_whatsapp", form: "trademark-search-lp", search_type: "WORD_MARK", state: st,
                   new_customer: isNew, whatsapp_sent: res.j.whatsappSent !== false, matches: (res.j.results && res.j.results.total) || 0,
                   score: typeof score === "number" ? Math.round(score) : undefined, content_name: "Free Trademark Search", currency: "INR", value: 0 };
         // Meta "Lead" (what the ads optimise for) only when a CRM lead was raised.
@@ -1236,17 +1043,13 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
     if (j.reportUrl) { try { var u = new URL(j.reportUrl, location.href); if (u.pathname === "/trademark-report") href = u.pathname + u.search; } catch (x) {} }
     rep.hidden = !href; if (href) rep.href = href;
     $("sent-alt").hidden = !!href || !ok;
-    // Unlock the ledger with the server's rows (same search)
-    var r = j.results && j.results.items;
-    if (r && r.length) renderRows(r, true);
-    else document.querySelectorAll(".lrow.blur").forEach(function (x) { x.classList.remove("blur"); x.removeAttribute("aria-hidden"); });
-    $("more").hidden = true;
     try { sessionStorage.removeItem("tm_attr"); } catch (x) {}
     setTimeout(function () { $("sent-h").focus({ preventScroll: true }); $("lead-card").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); }, 60);
   }
 
   // ---- Customer reviews: the real ones from admin Settings › Customer Reviews ----
-  // Trademark clients first, 6 at most. API down / none published → the row stays hidden.
+  // Trademark clients first, shown as a carousel (3 per page on desktop, 2 tablet,
+  // 1 phone). API down / none published → the row stays hidden.
   (function () {
     var box = $("reviews"); if (!box) return;
     function initials(n) { return String(n || "").trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
@@ -1254,9 +1057,9 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
       var rows = (j && Array.isArray(j.data) ? j.data : []).filter(function (r) { return r && r.ClientName && r.ReviewText; });
       if (!rows.length) return;
       var isTm = function (r) { return /trade\s*mark/i.test(r.ServicesTaken || ""); };
-      rows = rows.filter(isTm).concat(rows.filter(function (r) { return !isTm(r); })).slice(0, 6);
+      rows = rows.filter(isTm).concat(rows.filter(function (r) { return !isTm(r); })).slice(0, 15);
       rows.forEach(function (r) {
-        var f = el("figure", "reveal");
+        var f = el("figure"); // no .reveal: off-screen slides would never be revealed
         var top = el("div", "rv-top"), st = el("div", "stars");
         st.setAttribute("aria-label", t("5 out of 5"));
         st.innerHTML = new Array(6).join('<svg aria-hidden="true"><use href="#i-star"/></svg>');
@@ -1285,10 +1088,51 @@ h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-
       requestAnimationFrame(function () {
         box.querySelectorAll("figure").forEach(function (f) { var q = f.querySelector("blockquote"); if (q.scrollHeight > q.clientHeight + 2) f.querySelector(".rv-more").hidden = false; });
       });
-      if (window.__revealObserve) box.querySelectorAll(".reveal").forEach(window.__revealObserve);
-      else box.querySelectorAll(".reveal").forEach(function (x) { x.classList.add("in"); });
+      carousel(box);
     }).catch(function () {});
   })();
+
+  // ---- Reviews carousel: arrows + page dots over a scroll-snap row ----
+  function carousel(box) {
+    var nav = $("rv-nav"), dots = $("rv-dots"), prev = $("rv-prev"), next = $("rv-next");
+    var cards = box.children, per = 1, pages = 1, page = 0, raf = 0;
+    function step() { return cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : box.clientWidth; }
+    function layout() {
+      per = Math.max(1, Math.round(box.clientWidth / step()));
+      pages = Math.max(1, Math.ceil(cards.length / per));
+      nav.hidden = pages < 2;
+      dots.textContent = "";
+      for (var i = 0; i < pages; i++) {
+        var d = el("button"); d.type = "button";
+        d.setAttribute("aria-label", t("Reviews page {n} of {m}", { n: i + 1, m: pages }));
+        (function (i) { d.addEventListener("click", function () { go(i); }); })(i);
+        dots.appendChild(d);
+      }
+      sync();
+    }
+    function go(i) {
+      i = Math.max(0, Math.min(pages - 1, i));
+      box.scrollTo({ left: Math.min(i * per * step(), box.scrollWidth - box.clientWidth), behavior: REDUCED ? "auto" : "smooth" });
+      track("reviews_page", { page: i + 1 });
+    }
+    function sync() {
+      var max = box.scrollWidth - box.clientWidth;
+      page = box.scrollLeft >= max - 4 ? pages - 1 : Math.round(box.scrollLeft / (per * step()));
+      Array.prototype.forEach.call(dots.children, function (d, i) { d.setAttribute("aria-current", i === page ? "true" : "false"); });
+      prev.disabled = box.scrollLeft <= 4;
+      next.disabled = box.scrollLeft >= max - 4;
+    }
+    prev.addEventListener("click", function () { go(page - 1); });
+    next.addEventListener("click", function () { go(page + 1); });
+    box.addEventListener("scroll", function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); }, { passive: true });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { e.preventDefault(); go(page + 1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); go(page - 1); }
+    });
+    var w = innerWidth;
+    addEventListener("resize", function () { if (innerWidth !== w) { w = innerWidth; layout(); } });
+    layout();
+  }
 
   // ---- Scroll effects: reveal cards, timeline fill, stat count-up ----
   if ("IntersectionObserver" in window && !REDUCED) {
