@@ -1,111 +1,86 @@
 <!doctype html>
 <!--
   META ADS landing page — /trademark-search/meta
-  Separate copy of /trademark-search for Facebook/Instagram ad traffic; edit freely,
-  the general /trademark-search is the React page (src/pages/TrademarkSearch.jsx).
+  Separate copy for Facebook/Instagram ad traffic; edit freely. The general
+  /trademark-search is the React page (src/pages/TrademarkSearch.jsx).
+  Design: dark "ticket slip" layout (2026-12-04, from bizpole-trademark-search-v5 mock).
   - noindex (ad-only), canonical points at the general page
-  - full site navbar like the general page; html.campaign CSS only trims the footer to Legal links (ad policy)
   - leads tagged utm_source=meta → lead source "Facebook/Instagram"
+
+  FLOW
+    1. Brand name → GET /api/trademark/search (public, throttled, cached; top 10)
+       → instant risk verdict + closest marks (first 2 visible, rest blurred).
+    2. Name + WhatsApp + state (+ optional business type / logo) →
+       POST /api/trademark/whatsapp-report: server re-runs the SAME search (same
+       cache key: limit 10, no classes → no second registry credit), scores it,
+       raises the CRM lead for a new customer and sends the report on WhatsApp.
 
   TRACKING — put this in each Meta ad › Tracking › URL parameters:
     utm_source=facebook&utm_medium=paid-social&utm_campaign={{campaign.name}}&utm_term={{adset.name}}&utm_content={{ad.name}}&campaign_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}&placement={{placement}}&site_source={{site_source_name}}
-  → saved on the CRM lead (Campaign / Ad set / Ad columns + raw_payload.attribution)
-    and sent with every GA4 / Meta Pixel event. Events: see track() calls in the script.
-  Meta Pixel: shared /lp/meta-pixel.js, ID from VITE_META_PIXEL_ID (GA4 is always on, live site only).
+  utm_* / fbclid are saved on the CRM lead (raw_payload.attribution); every field
+  is sent with each GA4 / Meta Pixel event. Events: see track() calls below.
+  Meta Pixel: shared /lp/meta-pixel.js, ID from VITE_META_PIXEL_ID (GA4 live site only).
 -->
 <html lang="en-IN" class="campaign">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-<!-- ============ PRIMARY SEO ============ -->
-<title>Free Trademark Search – Check Your Brand Before You Invest | Bizpole</title>
-<meta name="description" content="Search your brand name, understand trademark results and get guided registration support with Bizpole One. Free trademark search report on WhatsApp. No payment needed.">
+<title>Free Trademark Search India – Check Your Brand Name | Bizpole</title>
+<meta name="description" content="Check if your brand name is already registered in India. See the conflict risk in 10 seconds and get the full trademark report on WhatsApp, free.">
 <link rel="canonical" href="https://www.bizpole.io/trademark-search">
+<meta name="robots" content="noindex, follow">
+<meta name="theme-color" content="#13121A">
+<meta name="format-detection" content="telephone=no">
 <!-- Meta Pixel (retargeting): shared loader, ID from VITE_META_PIXEL_ID, live site only (?pixel_test=1 elsewhere) -->
 <script src="/lp/meta-pixel.js" defer></script>
-<meta name="robots" content="noindex, follow">
-<meta name="theme-color" content="#ffffff">
-<meta name="format-detection" content="telephone=no">
 
-<!-- Open Graph / WhatsApp / Facebook previews -->
 <meta property="og:site_name" content="Bizpole">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_IN">
-<meta property="og:title" content="Check Your Brand Name Before You Invest | Bizpole">
-<meta property="og:description" content="Free trademark search, clear insights and guided registration support — all in one place. Free report on WhatsApp.">
+<meta property="og:title" content="Check your trademark for free | Bizpole">
+<meta property="og:description" content="See if your brand name is already registered in India. 10 seconds, no sign-up. Full report on WhatsApp.">
 <meta property="og:url" content="https://www.bizpole.io/trademark-search">
-<meta property="og:image" content="https://www.bizpole.io/trademark-search/img/og-trademark-search.jpg">
+<meta property="og:image" content="https://www.bizpole.io/trademark-search/img/og-tm-check.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Free trademark search report from Bizpole">
+<meta property="og:image:alt" content="Check your trademark for free with Bizpole">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Check Your Brand Before You Invest | Bizpole">
-<meta name="twitter:description" content="Free trademark search, clear insights and guided registration support. Report on WhatsApp.">
-<meta name="twitter:image" content="https://www.bizpole.io/trademark-search/img/og-trademark-search.jpg">
+<meta name="twitter:title" content="Check your trademark for free | Bizpole">
+<meta name="twitter:description" content="See if your brand name is already registered in India. Full report on WhatsApp, free.">
+<meta name="twitter:image" content="https://www.bizpole.io/trademark-search/img/og-tm-check.jpg">
 
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 
-<!-- Self-hosted Poppins (shared with /trademark-registration): no third-party round trips -->
-<link rel="preload" href="/trademark-registration/fonts/poppins-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/trademark-registration/fonts/poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Self-hosted variable fonts (latin): no third-party round trip -->
+<link rel="preload" href="/trademark-search/fonts/bricolage-700-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/trademark-search/fonts/dmsans-400-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/trademark-search/img/bizpole-white.webp" as="image">
 
-<!-- ============ STRUCTURED DATA ============ -->
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      "@id": "https://www.bizpole.io/#organization",
-      "name": "Bizpole",
-      "url": "https://www.bizpole.io/",
-      "logo": "https://www.bizpole.io/Images/image.png",
-      "areaServed": "IN"
-    },
-    {
-      "@type": "WebPage",
-      "@id": "https://www.bizpole.io/trademark-search#webpage",
-      "url": "https://www.bizpole.io/trademark-search",
-      "name": "Free Trademark Search India – Check Brand Name Availability",
-      "description": "Check if your brand name is available for trademark registration in India and get a free trademark search report on WhatsApp.",
-      "inLanguage": "en-IN",
-      "primaryImageOfPage": "https://www.bizpole.io/trademark-search/img/og-trademark-search.jpg",
-      "about": { "@id": "https://www.bizpole.io/trademark-search#service" },
-      "breadcrumb": { "@id": "https://www.bizpole.io/trademark-search#breadcrumb" },
-      "dateModified": "2026-11-19"
-    },
-    {
-      "@type": "BreadcrumbList",
-      "@id": "https://www.bizpole.io/trademark-search#breadcrumb",
-      "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.bizpole.io/" },
-        { "@type": "ListItem", "position": 2, "name": "Trademark Registration", "item": "https://www.bizpole.io/trademark-registration" },
-        { "@type": "ListItem", "position": 3, "name": "Free Trademark Search", "item": "https://www.bizpole.io/trademark-search" }
-      ]
-    },
+    { "@type": "Organization", "@id": "https://www.bizpole.io/#organization", "name": "Bizpole", "url": "https://www.bizpole.io/", "logo": "https://www.bizpole.io/bizpole-logo.png", "areaServed": "IN" },
     {
       "@type": "Service",
-      "@id": "https://www.bizpole.io/trademark-search#service",
       "name": "Free Trademark Search",
       "serviceType": "Trademark availability search",
       "provider": { "@id": "https://www.bizpole.io/#organization" },
       "areaServed": { "@type": "Country", "name": "India" },
-      "description": "A preliminary search of the Indian trademark registry for identical and similar marks, with a free report sent on WhatsApp.",
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR", "availability": "https://schema.org/InStock", "url": "https://www.bizpole.io/trademark-search" }
+      "description": "A preliminary search of the Indian Trademark Registry for identical and similar marks, with a free report sent on WhatsApp.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR", "url": "https://www.bizpole.io/trademark-search" }
     },
     {
       "@type": "FAQPage",
-      "@id": "https://www.bizpole.io/trademark-search#faq",
       "mainEntity": [
-        { "@type": "Question", "name": "Is the trademark search free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The trademark search and the report are 100% free. No payment or card details are needed." } },
-        { "@type": "Question", "name": "Does an available search result guarantee registration?", "acceptedAnswer": { "@type": "Answer", "text": "No. A preliminary search is not a guarantee of registration. The result needs to be assessed in context, and the final decision rests with the Trade Marks Registry after examination." } },
-        { "@type": "Question", "name": "Can I search a logo as well as a brand name?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Choose the Logo tab and upload your logo as a PNG or JPG (up to 2 MB). You can also add your logo to a brand-name search to check both together." } },
-        { "@type": "Question", "name": "What happens after I complete a search?", "acceptedAnswer": { "@type": "Answer", "text": "Your report link is sent to the WhatsApp number you enter, usually within a minute. It shows your approval score, matching marks and their status, and a trademark expert can walk you through the findings and next steps." } },
-        { "@type": "Question", "name": "Which trademark class should I choose?", "acceptedAnswer": { "@type": "Answer", "text": "India follows the Nice Classification with 45 classes: 1–34 for goods and 35–45 for services. Not sure which one? Search all classes, and our trademark expert will help you pick the right class for your business." } },
-        { "@type": "Question", "name": "Can Bizpole help with trademark registration?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. If your name looks available, Bizpole experts can file your trademark application for ₹3,000 incl. GST + Govt. fee, and you get your TM application number in 24–48 hours. File early, because rights in India generally go to whoever files first, and you can use the ™ symbol once it is filed." } }
+        { "@type": "Question", "name": "Is it really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The search and your WhatsApp report are free. You only pay if you decide to register." } },
+        { "@type": "Question", "name": "Why do you need my WhatsApp number?", "acceptedAnswer": { "@type": "Answer", "text": "Only to send your report and answer your questions. No spam, and we don't share it." } },
+        { "@type": "Question", "name": "How fast will I hear back?", "acceptedAnswer": { "@type": "Answer", "text": "The report link reaches WhatsApp in about a minute. A trademark expert follows up within 2 working hours." } },
+        { "@type": "Question", "name": "Can Bizpole register the trademark for me?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Bizpole experts can file your trademark application for ₹3,000 incl. GST + Govt. fee, and you get your TM application number in 24–48 hours." } },
+        { "@type": "Question", "name": "Is this legal advice?", "acceptedAnswer": { "@type": "Answer", "text": "Results come from the Indian Trademark Registry and are for reference. The report is expert guidance, not a legal opinion." } }
       ]
     }
   ]
@@ -113,400 +88,366 @@
 </script>
 
 <style>
-@font-face{font-family:"Poppins";font-style:normal;font-weight:400;font-display:swap;src:url(/trademark-registration/fonts/poppins-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-style:normal;font-weight:600;font-display:swap;src:url(/trademark-registration/fonts/poppins-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-style:normal;font-weight:700;font-display:swap;src:url(/trademark-registration/fonts/poppins-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Poppins";font-style:normal;font-weight:600;font-display:swap;src:url(/trademark-registration/fonts/poppins-600-inr.woff2) format("woff2");unicode-range:U+20B9}
-@font-face{font-family:"Poppins Fallback";src:local("Arial"),local("Helvetica"),local("Roboto");size-adjust:112%;ascent-override:94%;descent-override:31%;line-gap-override:9%}
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:700 800;font-display:swap;src:url(/trademark-search/fonts/bricolage-700-800.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"DM Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url(/trademark-search/fonts/dmsans-400-700.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Display Fallback";src:local("Arial Black"),local("Arial");size-adjust:92%;ascent-override:92%}
+@font-face{font-family:"Body Fallback";src:local("Arial");size-adjust:98%;ascent-override:94%}
+
 :root{
-  --ink:#0f172a; --ink-2:#334155; --muted:#5b6472; --line:#e2e8f0; --line-2:#d8dee8;
-  --brand:#fcc419; --brand-2:#ffd43b; --brand-soft:#fff4cc; --brand-cream:#fffaeb; --brand-d:#9a5b06;
-  --ok:#16a34a; --wa:#25d366; --err:#dc2626;
-  --r:12px;
-  --font:"Poppins","Poppins Fallback",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mid:#13121a;--mid2:#1d1c27;--mid3:#272635;
+  --paper:#f6f3ec;--paper2:#ebe7dc;--mist:#f1eff4;
+  --coral:#eb6b5e;--gold:#e7be57;--burnt:#d55020;--cta:#f5c518;--cta-d:#b98f00;--mint:#2e9e6f;
+  --smoke:#b9b6c4;--soft:#8c8999;--ink2:#55525f;--line:rgba(255,255,255,.12);
+  --display:"Bricolage Grotesque","Display Fallback",system-ui,sans-serif;
+  --body:"DM Sans","Body Fallback",system-ui,sans-serif;
+  --gut:20px;
 }
-*,*::before,*::after{box-sizing:border-box}
+html.i18n{--display:var(--font);--body:var(--font)}
+*{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;font-family:var(--font);font-size:16px;line-height:1.55;color:var(--ink-2);background:#fff;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-img{display:block;max-width:100%;height:auto}
-h1,h2,h3{color:var(--ink);line-height:1.2;margin:0;letter-spacing:-.015em}
-p{margin:0}
+body{font-family:var(--body);background:var(--mid);color:var(--mid);-webkit-font-smoothing:antialiased;line-height:1.55;overflow-x:hidden}
+img,svg{max-width:100%;display:block}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
 a{color:inherit}
-a,button,summary,select{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
-[tabindex="-1"]:focus{outline:none}
-.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 16px}
-@media (min-width:768px){.wrap{padding:0 28px}}
-main > section:not(.hero), .site-footer{content-visibility:auto;contain-intrinsic-size:auto 700px}
-
-/* ===== Header ===== */
-/* Mirrors the main site navbar (src/components/Navbar.jsx). The site runs html{font-size:13px},
-   so Tailwind rem sizes there = px values here (1rem = 13px). */
-.site-header{position:relative;z-index:50;background:#fff}
-.site-header [hidden]{display:none!important}
-.nav-bar{height:65px;padding:0 13px;display:flex;align-items:center;justify-content:space-between;gap:13px}
-.nav-logo img{display:block;height:32.5px;width:auto}
-.nav-links,.nav-right{display:none}
-.nav-links{list-style:none;margin:0;padding:0;align-items:center;gap:22.75px;font-weight:500;font-size:13px;line-height:19.5px}
-.nav-links li{position:relative}
-.nav-links a{text-decoration:none;color:#1f2937;transition:color .2s}
-.nav-links a:hover,.nav-links a[aria-current="page"]{color:#000}
-.nav-links a[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-6.5px;height:2px;background:#000;border-radius:999px}
-.nav-pill{position:relative;display:inline-block;padding:4.875px 13px;border-radius:999px;border:1px solid #FBE08A;background:#FEF1B8;color:#000!important}
-.nav-pill:hover{background:#FCE38A}
-.nav-new{position:absolute;top:-8.125px;right:9.75px;border-radius:999px;background:#F5C518;padding:1px 4.875px;font-size:9px;font-weight:600;line-height:1.25;color:#000;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.nav-new svg{position:absolute;top:-9.75px;right:-9.75px;width:13px;height:13px;color:#F5C518;pointer-events:none}
-.nav-right{align-items:center;gap:9.75px}
-.nav-btn{display:inline-block;text-decoration:none;border-radius:999px;padding:8.125px 16.25px;font-size:11.375px;line-height:16.25px;font-weight:500;white-space:nowrap;transition:transform .15s}
-.nav-btn:hover{transform:scale(1.05)}
-.nav-signin{color:#374151}.nav-signin:hover{color:#000}
-.nav-cta{background:linear-gradient(to right,#facc15,#eab308);color:#000;font-weight:600;box-shadow:0 10px 15px -3px rgba(0,0,0,.1)}
-.nav-dash{background:#000;color:#fff;box-shadow:0 4px 6px -1px rgba(0,0,0,.1)}
-.nav-toggle{background:none;border:0;padding:0;color:#000;cursor:pointer;line-height:0}
-.nav-mobile{position:absolute;left:9.75px;right:9.75px;top:100%;background:#fff;border:1px solid #e5e7eb;border-radius:13px;box-shadow:0 20px 25px -5px rgba(0,0,0,.1);padding:19.5px}
-.nav-mobile[hidden]{display:none}
-.nav-mobile ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16.25px}
-.nav-mobile ul a{text-decoration:none;color:#1f2937;font-weight:500;font-size:13px;line-height:19.5px}
-.nav-mobile ul a[aria-current="page"]{color:#000}
-.nav-mobile .nav-new{position:static;margin-left:6.5px;font-size:10px;padding:2px 6.5px;vertical-align:middle}
-.nav-mobile-ctas{display:flex;flex-direction:column;gap:16.25px;margin-top:16.25px}
-.nav-mobile-ctas a{display:block;text-align:center;text-decoration:none;padding:9.75px;border-radius:999px;color:#000;font-size:13px;line-height:19.5px}
-.nav-m-signin{border:1px solid #d1d5db}
-.nav-m-cta{background:#facc15;font-weight:600}
-.nav-m-dash{background:#000;color:#fff!important;font-weight:500}
-@media (min-width:640px){.nav-bar{padding:0 19.5px}.nav-logo img{height:39px}.nav-mobile ul a{font-size:14.625px;line-height:22.75px}}
-@media (min-width:1024px){
-  .nav-bar{height:78px;padding:0 32.5px}.nav-logo img{height:45.5px}
-  .nav-links,.nav-right{display:flex}.nav-toggle,.nav-mobile{display:none!important}
-}
-@media (min-width:1280px){.nav-links{gap:39px;font-size:14.625px;line-height:22.75px}.nav-btn{font-size:13px;line-height:19.5px}.nav-dash{padding:8.125px 19.5px}.nav-cta{padding:9.75px 22.75px}}
-
-/* ===== Hero (search page look) ===== */
-.hero{position:relative;overflow:hidden;overflow:clip;padding:26px 0 30px;background:linear-gradient(180deg,#fff3c4 0%,#fffbef 55%,#fff 100%)}
-@media (min-width:960px){.hero{padding:40px 0 24px;background:#fffbef url(/Images/trbg.jpeg) 70% top/cover no-repeat}}
-.hero .wrap{position:relative;z-index:1}
-.hero-top{position:relative}
-.hero-copy{text-align:left}
-.hero-copy .lede{margin-left:0}
-@media (max-width:639px){.hero h1 br{display:none}}
-@media (min-width:1024px){.hero-copy{width:63%}}
-.badge{display:inline-block;font-size:.74rem;font-weight:600;letter-spacing:.08em;color:#9a5b06;background:#fff6d6;border:1px solid #fde9a8;border-radius:999px;padding:7px 16px;text-transform:uppercase}
-.hero h1{margin:14px 0 0;font-size:clamp(2.05rem,9.6vw,4.1rem);font-weight:700;line-height:1.08;letter-spacing:-.035em;color:#0b0b0b}
-.hero h1 span{color:#f5b301}
-.lede{font-size:clamp(.94rem,3.7vw,1.06rem);line-height:1.65;color:var(--muted);max-width:660px;margin:16px auto 0}
-/* Search count shown in the pill above the headline */
-.badge.live{display:inline-flex;align-items:center;gap:8px;padding:6px 16px 6px 13px}
-.live b{color:#0b0b0b;font-size:1.15rem;font-weight:800;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}
-.live-dot{width:9px;height:9px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 0 rgba(22,163,74,.5);animation:livePulse 2s infinite}
-@keyframes livePulse{70%{box-shadow:0 0 0 8px rgba(22,163,74,0)}100%{box-shadow:0 0 0 0 rgba(22,163,74,0)}}
-@media (prefers-reduced-motion:reduce){.live-dot{animation:none}}
-.hero-art{display:none}
-@media (min-width:1024px){.hero-art{display:block;position:absolute;right:-10px;top:0;width:min(35%,430px);height:auto}}
-.hl{display:none;list-style:none;margin:0;padding:0}
-@media (min-width:640px){.hl{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:30px}}
-@media (min-width:1024px){.hl{grid-template-columns:repeat(4,1fr);gap:22px;margin-top:38px;padding-right:70px}}
-.hl li{display:flex;flex-direction:column;align-items:flex-start;gap:12px;background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
-.hl .ic{flex:0 0 auto;width:48px;height:48px;border-radius:12px;background:#fff6d6;color:#f5b400;display:grid;place-items:center}
-.hl b{display:block;color:var(--ink);font-weight:600;line-height:1.3;margin-bottom:4px}
-.hl small{display:block;color:var(--muted);font-size:.84rem;line-height:1.35}
-
-/* Search bar */
-.search{margin:26px auto 0;max-width:1100px;scroll-margin-top:84px}
-@media (min-width:640px){.search{margin-top:44px}}
-.tabs{display:flex;justify-content:center;gap:6px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:0 0 auto;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:500 .9rem var(--font);color:var(--ink-2);cursor:pointer}
-.tab:hover{border-color:var(--ink);color:var(--ink)}
-.tab[aria-selected="true"]{background:#111827;border-color:#111827;color:#fff}
-/* Campaign page: only Brand name + Logo tabs. Phones: left-aligned with the hero */
-@media (max-width:639px){.tabs{justify-content:flex-start}}
-@media (max-width:379px){.badge.live{letter-spacing:.03em;font-size:.66rem;padding:6px 12px 6px 10px;white-space:nowrap}}
-.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.sbox{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-width:0;height:56px;padding:0 8px 0 16px;background:#fff;border:1.5px solid var(--line-2);border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.05);transition:border-color .15s,box-shadow .15s}
-.sbox:focus-within{border-color:#f5b301;box-shadow:0 0 0 4px rgba(252,196,25,.3)}
-.sbox > svg{flex:0 0 auto;color:#94a3b8}
-.sbox input[type=search]{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;font:400 16px var(--font);color:var(--ink);-webkit-appearance:none;appearance:none}
-.sbox input::placeholder{color:#94a3b8}
-.sbox input[type=search]::-webkit-search-cancel-button{display:none}
-.drop{flex:1;min-width:0;height:100%;border:0;background:none;text-align:left;font:400 16px var(--font);color:#94a3b8;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0}
-.chip{display:flex;align-items:center;gap:6px;min-width:0;max-width:50%;padding:4px 4px 4px 6px;border:1px solid var(--line);border-radius:10px;font-size:.82rem;color:var(--ink)}
-.chip img{width:28px;height:28px;object-fit:contain;border-radius:4px;flex:0 0 auto}
-.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chip button{flex:0 0 auto;width:28px;height:28px;border:0;background:none;font-size:1.2rem;color:var(--muted);cursor:pointer}
-.sbox.is-logo .drop{flex:1}
-.addlogo{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:500 .82rem var(--font);color:var(--ink-2);cursor:pointer}
-.addlogo:hover{border-color:#f5b301}
-@media (max-width:399px){.addlogo span{display:none}}
-.cls{min-width:0;height:52px;padding:0 38px 0 14px;font:400 15px var(--font);color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1.5 1.5l4.5 4.5 4.5-4.5' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;border:1.5px solid var(--line-2);border-radius:14px;-webkit-appearance:none;appearance:none;cursor:pointer;text-overflow:ellipsis}
-.cls:focus{border-color:#f5b301;outline:none;box-shadow:0 0 0 4px rgba(252,196,25,.3)}
-.sbtn{height:52px;padding:0 26px;border:0;border-radius:14px;background:var(--brand);font:600 1rem var(--font);color:var(--ink);cursor:pointer;box-shadow:0 10px 22px rgba(252,196,25,.35);transition:background .15s}
-.sbtn:hover{background:#f5b301}
-.hist{grid-column:1/-1;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border:1.5px solid #f5d76e;border-radius:14px;background:#fffdf3;font-weight:600;color:var(--ink);text-decoration:none}
-@media (min-width:768px){.srow{display:flex}.sbox{flex:1;height:60px}.cls{width:210px;height:60px}.sbtn{height:60px;padding:0 36px}.hist{height:60px}}
-.search .err{margin:12px 0 0}
-.quota{margin-top:10px;font-size:.84rem;color:var(--muted);text-align:center}
-.res{max-width:1100px;margin:22px auto 0;padding:18px 16px 20px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 32px rgba(15,23,42,.08);text-align:left;scroll-margin-top:84px}
-.res[hidden]{display:none}
-.res-ok{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#ecfdf3;color:#166534;font-size:.9rem;font-weight:500}
-.res-ok.warn{background:#fff7e6;color:#8a5300}
-.res-head{display:grid;gap:14px}
-@media (min-width:640px){.res-head{grid-template-columns:auto 1fr;align-items:center}.res{padding:22px 24px 24px}}
-.res-score{display:flex;align-items:center;gap:14px}
-.res-score[hidden]{display:none}
-.ring{--p:0;--c:#16a34a;width:76px;height:76px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#eef2f7 0)}
-.ring span{width:58px;height:58px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:700;font-size:1.15rem;color:var(--ink)}
-.res-k{margin:0;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.res-v{margin:2px 0 0;font-weight:700;color:var(--ink)}
-.res-q{margin:2px 0 0;font-size:1.25rem;font-weight:700;color:var(--ink);word-break:break-word}
-.res-n{margin:2px 0 0;font-size:.88rem;color:var(--muted)}
-.res-why{margin:14px 0 0;font-size:.9rem;color:var(--ink-2)}
-.res-why[hidden]{display:none}
-.res-list{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
-.res-list li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.res-list .lg{flex:0 0 auto;width:44px;height:44px;border-radius:10px;background:#f8fafc;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-weight:700;color:var(--brand-d)}
-.res-list .lg img{width:100%;height:100%;object-fit:contain}
-.res-list .t{min-width:0;flex:1}
-.res-list .t b{display:block;color:var(--ink);word-break:break-word}
-.res-list .t small{display:block;color:var(--muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.res-list .st{flex:0 0 auto;max-width:42%;padding:3px 10px;border-radius:999px;font-size:.74rem;font-weight:600;background:#f1f5f9;color:#475569;text-align:center}
-.res-list .st.reg{background:#ecfdf3;color:#166534}
-.res-list .st.obj{background:#fff7e6;color:#8a5300}
-.res-list .st.dead{background:#fef2f2;color:#991b1b}
-.res-empty{padding:16px 0;color:var(--muted);text-align:center}
-.res-act{margin-top:6px;text-align:center}
-.res-act .btn{max-width:380px;margin-left:auto;margin-right:auto}
-.res-act .btn[hidden],.res-alt[hidden]{display:none}
-.res-alt{margin:14px 0 0;font-size:.9rem;color:var(--muted)}
-@media (min-width:768px){.quota{text-align:left}}
-
-/* ===== Popup card (the 2-step free report) ===== */
-.card{background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px rgba(15,23,42,.08);padding:20px 18px 22px}
-.stepbar{display:flex;align-items:center;gap:16px;padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.stepbar b{font-size:.82rem;font-weight:700;letter-spacing:.06em;color:var(--ink);text-transform:uppercase;white-space:nowrap}
-.stepbar .bar{flex:1;height:8px;border-radius:999px;background:#e9edf3;overflow:hidden}
-.stepbar .bar i{display:block;height:100%;width:50%;border-radius:inherit;background:var(--brand);transition:width .4s ease}
-.card h2{font-size:clamp(1.2rem,4.8vw,1.55rem);font-weight:700;margin-bottom:16px}
-
-.field{margin-bottom:16px}
-.field label{display:block;font-size:.92rem;font-weight:600;color:var(--ink);margin-bottom:7px}
-.field label small{font-size:.88rem;font-weight:400;color:var(--muted)}
-.field label .req{color:var(--err)}
-.inp,.field select{width:100%;height:52px;padding:0 16px;font:400 16px var(--font);color:var(--ink);background:#fff;border:1.5px solid var(--line-2);border-radius:var(--r);appearance:none;-webkit-appearance:none;transition:border-color .15s,box-shadow .15s}
-.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1.5 1.5l5.5 5.5 5.5-5.5' fill='none' stroke='%230f172a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 18px center;padding-right:44px;cursor:pointer}
-.field select:invalid{color:#475569}
-.inp::placeholder{color:#94a3b8}
-.inp:focus,.field select:focus{border-color:#f5b301;outline:none;box-shadow:0 0 0 4px rgba(252,196,25,.3)}
-.field [aria-invalid="true"],.field .grp[aria-invalid="true"]{border-color:var(--err)}
-
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;margin-top:22px;padding:10px 20px;border:0;border-radius:999px;font:600 1.08rem var(--font);color:var(--ink);background:var(--brand);cursor:pointer;box-shadow:0 10px 22px rgba(252,196,25,.35);transition:background .15s,transform .1s,box-shadow .15s;text-decoration:none;text-align:center}
-.btn:hover{background:#f5b301}
-.btn:active{transform:scale(.99)}
-.btn[disabled]{opacity:.7;cursor:progress}
-.btn svg{flex:0 0 auto}
-@media (min-width:960px){.btn{min-height:64px;font-size:1.2rem}}
-.err{display:none;margin:0 0 14px;padding:11px 14px;border-radius:10px;background:#fef2f2;color:#991b1b;font-size:.9rem}
-.err.show{display:block}
-.hp{position:absolute;left:-9999px}
-
-/* Step 2 */
-.s2-head{text-align:center}
-.pill{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.06em;color:var(--ink);background:#ffe58a;border-radius:999px;padding:6px 18px}
-.s2-head h2{margin:12px 0 6px;font-size:clamp(1.45rem,6.2vw,1.9rem);line-height:1.25;text-align:center}
-.s2-head h2 mark{display:inline-block;background:var(--brand);color:var(--ink);border-radius:999px;padding:0 .4em;margin-top:4px}
-.s2-head p{color:var(--ink-2);font-size:1rem}
-.s2-art{width:min(220px,62%);margin:10px auto 6px}
-.brandbox{display:flex;align-items:center;gap:14px;background:#fff6d6;border-radius:16px;padding:14px 16px;margin:6px 0 18px}
-.brandbox .ck{flex:0 0 40px;height:40px;border-radius:50%;background:#22c55e;display:grid;place-items:center}
-.brandbox .bx{flex:1;min-width:0;border-left:1.5px solid #e9d9a3;padding-left:14px}
-.brandbox small,.brandbox label{display:block;font-size:.85rem;color:var(--ink-2)}
-/* Edit (or no name yet, e.g. a logo search): the brand name becomes an input in the box */
-.bb-inp{display:none;width:100%;height:42px;margin-top:4px;padding:0 12px;font:700 1.05rem var(--font);color:var(--ink);background:#fff;border:1.5px solid #e9d9a3;border-radius:10px}
-.bb-inp:focus{outline:none;border-color:#f5b301;box-shadow:0 0 0 3px rgba(252,196,25,.3)}
-.bb-inp[aria-invalid="true"]{border-color:var(--err)}
-.brandbox.editing strong,.brandbox.editing button{display:none}
-.brandbox.editing .bb-inp{display:block}
-.brandbox strong{display:block;font-size:1.15rem;color:var(--ink);font-weight:700;overflow-wrap:anywhere;line-height:1.3}
-.brandbox button{background:none;border:0;font:600 .85rem var(--font);color:var(--brand-d);cursor:pointer;padding:6px;min-height:40px}
-.grp{display:flex;align-items:center;height:56px;border:1.5px solid var(--line-2);border-radius:999px;background:#fff;transition:border-color .15s,box-shadow .15s;overflow:hidden}
-.grp:focus-within{border-color:#f5b301;box-shadow:0 0 0 4px rgba(252,196,25,.3)}
-.grp .cc{display:flex;align-items:center;gap:8px;padding:0 14px 0 18px;font-weight:600;color:var(--ink);border-right:1.5px solid var(--line);height:28px}
-.grp .ico{padding-left:18px;color:var(--ink);display:flex}
-.grp input{flex:1;min-width:0;width:100%;height:100%;border:0;outline:none;padding:0 16px;font:400 16px var(--font);color:var(--ink);background:transparent}
-.grp input::placeholder{color:#94a3b8}
-.btn-wa{min-height:64px;font-size:1.1rem;line-height:1.25;background:linear-gradient(180deg,#ffd43b,#fcc419);justify-content:space-between}
-.btn-wa .wa{display:flex;align-items:center;padding-right:14px;border-right:1.5px solid rgba(15,23,42,.18)}
-.btn-wa .t{flex:1}
-.safe{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px;font-size:.88rem;color:var(--ink-2)}
-
-/* Done */
-.done{text-align:center}
-.done .tick{width:72px;height:72px;margin:4px auto 14px;border-radius:50%;background:#dcfce7;display:grid;place-items:center}
-.done ol{text-align:left;margin:16px auto 4px;padding-left:20px;max-width:380px;display:grid;gap:8px;font-size:.95rem}
-.done .btn{max-width:380px;margin-left:auto;margin-right:auto}
-.done .btn[hidden]{display:none}
-.done-alt{display:inline-block;margin-top:14px;font-weight:600;color:var(--brand-d,#9a5b06);text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+[tabindex="-1"]:focus{outline:0}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.025em;font-weight:800;line-height:1.04}
+.wrap{width:min(1120px,100% - var(--gut)*2);margin-inline:auto}
+.narrow{width:min(720px,100% - var(--gut)*2)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 [hidden]{display:none!important}
 
-/* ===== Popup shell ===== */
-.modal{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.55);opacity:0;transition:opacity .2s ease}
-.modal.open{opacity:1}
-.sheet{position:relative;width:100%;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#fff;border-radius:22px 22px 0 0;transform:translateY(24px);transition:transform .22s ease}
-.modal.open .sheet{transform:none}
-.sheet .card{border:0;box-shadow:none;padding:16px 18px calc(22px + env(safe-area-inset-bottom))}
-.sheet .stepbar{padding-right:40px}
-/* "Your free report is almost ready!" block: centred above the form on phones/tablets, left column on desktop */
-.m-copy{text-align:center;padding:26px 46px 0}
-.m-h{margin:0 0 6px;font-size:clamp(1.45rem,6.2vw,1.9rem);font-weight:700;line-height:1.25;color:var(--ink)}
-.m-h mark{display:inline-block;background:var(--brand);color:var(--ink);border-radius:999px;padding:0 .4em;margin-top:4px}
-.m-lede{color:var(--ink-2);font-size:1rem}
-.m-art{width:min(170px,48%);margin:8px auto 0}
-.x{position:absolute;top:6px;right:6px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink-2);font-size:1.8rem;line-height:1;cursor:pointer}
-.x:hover{background:#f1f5f9}
-@media (max-width:599px){.sheet{max-height:calc(100% - 24px)}}
-@media (min-width:600px){.modal{align-items:center;padding:24px}.sheet{max-width:520px;border-radius:22px;box-shadow:0 30px 80px rgba(15,23,42,.3)}.sheet .card{padding:24px 30px 28px}}
-@media (min-width:960px){
-  .sheet{max-width:1040px;display:grid;grid-template-columns:1fr 470px;gap:28px;align-items:center;padding:36px 36px 36px 44px;background:#fff}
-  .sheet .card{border:1px solid var(--line);box-shadow:0 18px 50px rgba(15,23,42,.08);padding:28px 32px 30px}
-  .m-copy{text-align:left;padding:0}
-  .m-h{margin:0 0 12px;font-size:2.6rem;line-height:1.15;letter-spacing:-.03em}
-  .m-h mark{margin-top:6px}
-  .m-lede{font-size:1.1rem;color:var(--muted);max-width:440px}
-  .m-art{width:100%;max-width:400px;margin:22px 0 0}
-  .x{top:10px;right:10px}
-  .sheet .stepbar{padding-right:0}
+/* Buttons */
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;padding:0 22px;border:0;border-radius:16px;background:var(--cta);color:var(--mid);font-family:var(--display);font-size:18px;font-weight:800;letter-spacing:-.01em;text-decoration:none;position:relative;box-shadow:0 7px 0 var(--cta-d),0 18px 30px -8px rgba(245,197,24,.45);transition:transform .15s,box-shadow .15s}
+.cta:hover{filter:brightness(1.03)}
+.cta:active{transform:translateY(5px);box-shadow:0 2px 0 var(--cta-d),0 6px 14px -6px rgba(245,197,24,.5)}
+.cta:disabled{opacity:.85;cursor:wait}
+.cta.dark{background:var(--mid);color:#fff;box-shadow:0 7px 0 #000}
+.cta.wa{background:#25d366;color:#06301a;box-shadow:0 7px 0 #128c4a}
+.spin{display:inline-block;width:22px;height:22px;border:3px solid rgba(19,18,26,.2);border-top-color:var(--mid);border-radius:50%;animation:sp .7s linear infinite}
+.spin.sm{width:14px;height:14px;border-width:2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@keyframes rot{to{transform:rotate(360deg)}}
+.err{color:#c0392b;font-size:14px;font-weight:600;margin-top:8px}
+
+/* Decoration */
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.08;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.glow{position:absolute;border-radius:50%;filter:blur(70px);pointer-events:none}
+.g1{width:340px;height:340px;top:-60px;right:-120px;background:rgba(231,190,87,.34)}
+.g2{width:300px;height:300px;bottom:120px;left:-140px;background:rgba(235,107,94,.26)}
+.rosette{position:absolute;width:520px;height:520px;top:120px;right:-200px;color:var(--gold);opacity:.16;pointer-events:none;animation:rot 90s linear infinite}
+
+/* Header */
+.hdr{position:absolute;top:0;left:0;right:0;z-index:30;padding-top:env(safe-area-inset-top)}
+.hdr-in{display:flex;align-items:center;justify-content:space-between;height:72px}
+.logo{display:block;height:28px;width:auto}
+.hdr-call{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1.5px solid var(--line);border-radius:999px;background:rgba(255,255,255,.06);color:#fff;font-size:14px;font-weight:600;text-decoration:none}
+.hdr-call svg{width:16px;height:16px;color:var(--gold)}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;background:var(--mid);color:#fff;padding:96px 0 48px}
+.hero-in{position:relative;display:flex;flex-direction:column}
+.live{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.07);color:var(--smoke);font-size:13px}
+.live b{color:#fff;font-variant-numeric:tabular-nums}
+.dot{width:8px;height:8px;border-radius:50%;background:#3ddc97;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,151,.6)}70%,to{box-shadow:0 0 0 9px rgba(61,220,151,0)}}
+.h1{margin:20px 0 16px;font-size:clamp(42px,12.5vw,84px);line-height:.98;letter-spacing:-.035em}
+.h1 .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.1em;margin-right:.22em}
+.h1 .wi{display:inline-block;animation:wordUp .85s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*70ms + 150ms)}
+.h1 .hl{color:var(--gold)}
+@keyframes wordUp{from{transform:translateY(115%)}to{transform:none}}
+.sub{max-width:470px;color:var(--smoke);font-size:17px}
+.rise{animation:rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+
+.slip-wrap{position:relative;margin-top:36px;filter:drop-shadow(0 28px 36px rgba(0,0,0,.45))}
+.seal{position:absolute;z-index:3;top:-44px;right:-6px;width:96px;height:96px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.4));animation:sealIn .9s cubic-bezier(.3,1.6,.5,1) .7s both}
+@keyframes sealIn{from{transform:scale(0) rotate(-120deg)}to{transform:none}}
+.seal-text{transform-origin:60px 60px;animation:rot 22s linear infinite}
+.slip-up,.slip-low{background:var(--paper);padding:22px 20px}
+.slip-up{border-radius:22px 22px 0 0;padding-bottom:20px;-webkit-mask:radial-gradient(11px at 0 100%,#0000 97%,#000) 0/51% 100% no-repeat,radial-gradient(11px at 100% 100%,#0000 97%,#000) 100%/51% 100% no-repeat;mask:radial-gradient(11px at 0 100%,#0000 97%,#000) 0/51% 100% no-repeat,radial-gradient(11px at 100% 100%,#0000 97%,#000) 100%/51% 100% no-repeat}
+.slip-low{border-radius:0 0 22px 22px;padding-top:24px;background-image:linear-gradient(90deg,#c9c3b3 50%,transparent 0);background-size:12px 2px;background-repeat:repeat-x;background-color:var(--paper);-webkit-mask:radial-gradient(11px at 0 0,#0000 97%,#000) 0/51% 100% no-repeat,radial-gradient(11px at 100% 0,#0000 97%,#000) 100%/51% 100% no-repeat;mask:radial-gradient(11px at 0 0,#0000 97%,#000) 0/51% 100% no-repeat,radial-gradient(11px at 100% 0,#0000 97%,#000) 100%/51% 100% no-repeat}
+.slip-t{margin-bottom:16px;padding-right:88px;font-family:var(--display);font-size:15px;font-weight:800;color:var(--burnt);display:flex;align-items:center;gap:8px}
+.slip-t svg{width:18px;height:18px;flex:none}
+.slip label{display:block;font-size:13px;font-weight:600;color:#6a6776}
+.slip input{width:100%;min-width:0;padding:6px 0 10px;border:0;border-bottom:3px solid var(--mid);border-radius:0;outline:0;background:transparent;color:var(--mid);font-family:var(--display);font-size:32px;font-weight:800;letter-spacing:-.02em}
+.slip input::placeholder{color:#b4b0bd}
+.slip input:focus{border-bottom-color:var(--burnt)}
+.slip-note{margin-top:16px;text-align:center;color:#6a6776;font-size:13px}
+
+.tries{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:20px;color:var(--smoke);font-size:14px}
+.tries button{min-height:40px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.07);color:#fff;font-size:14px;font-weight:600}
+.tries button:hover,.tries button:active{background:var(--gold);color:var(--mid)}
+.trust{display:grid;gap:12px;margin-top:28px;list-style:none;color:var(--smoke);font-size:14px}
+.trust li{display:flex;align-items:center;gap:12px}
+.trust svg{flex:none;width:22px;height:22px;color:var(--gold)}
+
+/* WhatsApp mock */
+.wa-wrap{margin-top:30px}
+.wa-t{margin-bottom:14px;font-family:var(--display);font-size:18px;font-weight:800;color:#fff}
+.wa{max-width:420px;overflow:hidden;border-radius:22px;background:#efe7de;color:#111b21;box-shadow:0 28px 40px -20px rgba(0,0,0,.6)}
+.wa-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#008069;color:#fff}
+.wa-bar b{display:block;line-height:1.15}
+.wa-bar small{font-size:12px;opacity:.85}
+.wa-av{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;overflow:hidden}
+.wa-av img{width:30px;height:auto}
+.wa-body{display:grid;align-content:start;gap:8px;min-height:350px;padding:16px 14px 18px;background-image:radial-gradient(rgba(0,0,0,.045) 1.2px,transparent 1.3px);background-size:16px 16px}
+.wa-msg,.wa-typing{background:#fff;border-radius:4px 14px 14px;box-shadow:0 1px 1px rgba(0,0,0,.13)}
+.wa-msg{max-width:88%;padding:9px 12px 8px;font-size:14.5px;line-height:1.4}
+.wa-time{display:block;margin-top:3px;text-align:right;color:#667781;font-size:11px}
+.tick{letter-spacing:-2px;color:#9aa5ab;transition:color .3s}
+.wa-typing{display:inline-flex;gap:5px;width:fit-content;padding:12px 14px}
+.wa-typing i{display:block;width:7px;height:7px;border-radius:50%;background:#9aa5ab;animation:bob 1s ease-in-out infinite}
+.wa-typing i:nth-child(2){animation-delay:.15s}.wa-typing i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.wa-card{max-width:94%;padding:12px 14px 8px}
+.wa-card-h{display:flex;align-items:center;justify-content:space-between;color:var(--ink2);font-size:13px}
+.wa-card-h em{padding:2px 8px;border-radius:999px;background:#fbd9d5;color:#8e2a31;font-size:11px;font-style:normal;font-weight:700}
+.wa-card-name{margin:6px 0 8px;font-family:var(--display);font-size:26px;font-weight:800;letter-spacing:-.02em}
+.meter-wa{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px}
+.seg-wa{display:block;height:8px;border-radius:4px;background:#e6e3da;transform-origin:left;transition:transform .25s}
+.seg-wa.on{background:var(--coral)}
+.wa-card dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid #eee;font-size:13.5px}
+.wa-card dt{color:var(--ink2)}
+.wa-card dd{font-weight:700}
+/* WhatsApp animation states (JS adds .anim + .s0….s4 on the .wa box) */
+.wa:not(.anim) .wa-typing{display:none}
+.wa.anim .wa-msg{opacity:0;transform:translateY(18px) scale(.96);transform-origin:left top;transition:opacity .4s,transform .5s cubic-bezier(.3,1.5,.5,1)}
+.wa.anim .wa-typing{opacity:0;transition:opacity .3s}
+.wa.anim .seg-wa{transform:scaleX(0)}
+.wa.anim.s0 .wa-typing{opacity:1}
+.wa.anim.s1 .wa-typing{display:none}
+.wa.anim.s1 .m1,.wa.anim.s2 .m2,.wa.anim.s3 .m3{opacity:1;transform:none}
+.wa.anim.s2 .seg-wa{transform:none}
+.wa.anim.s2 .seg-wa:nth-child(2){transition-delay:.1s}.wa.anim.s2 .seg-wa:nth-child(3){transition-delay:.2s}.wa.anim.s2 .seg-wa:nth-child(4){transition-delay:.3s}
+.wa.anim.s4 .tick{color:#53bdeb}
+
+/* Results */
+.results{position:relative;min-height:100svh;padding:92px 0 72px;background:var(--mid);color:#fff}
+.back{min-height:44px;margin-bottom:20px;padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.07);color:#fff;font-size:14px;font-weight:600}
+.back:hover{background:var(--gold);color:var(--mid)}
+.scan{padding:24px 20px;border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s both}
+.scan-name{position:relative;overflow:hidden;padding:26px 16px;border:2px dashed #bdb7a6;border-radius:14px;text-align:center}
+.scan-name span{font-family:var(--display);font-size:clamp(28px,9vw,44px);font-weight:800;letter-spacing:-.02em;word-break:break-word}
+.laser{position:absolute;left:0;right:0;height:3px;background:var(--coral);box-shadow:0 0 14px 4px rgba(235,107,94,.55);animation:laser .9s ease-in-out infinite alternate}
+@keyframes laser{from{top:6%}to{top:88%}}
+.scan-bar{height:8px;margin:22px 0;overflow:hidden;border-radius:99px;background:var(--paper2)}
+.scan-bar i{display:block;height:100%;background:var(--mid);transform-origin:left;animation:bar 2.6s ease-in-out both}
+@keyframes bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.scan ul{display:grid;gap:12px;list-style:none}
+.scan li{display:flex;align-items:center;gap:12px;color:#9a97a6;font-size:15px}
+.scan li span{display:grid;place-items:center;flex:none;width:22px;height:22px;border:1.5px solid #cfcabb;border-radius:50%;font-size:12px;font-weight:800}
+.scan li.now,.scan li.done{color:var(--mid)}
+.scan li.now{font-weight:600}
+.scan li.done span{background:var(--mint);border-color:var(--mint);color:#fff}
+
+.verdict{display:grid;gap:18px}
+.rs{position:relative;overflow:hidden;padding:22px 20px 24px;border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s both}
+.stamp-box{position:relative;display:grid;place-items:center;width:100%;max-width:300px;margin:6px auto 22px}
+.stamp{width:100%;animation:stamp .3s cubic-bezier(.6,0,.9,.4) .35s both}
+@keyframes stamp{from{opacity:0;transform:scale(2.8) rotate(-26deg)}to{opacity:1;transform:rotate(-7deg)}}
+.stamp-ring{position:absolute;width:60%;aspect-ratio:1;border:4px solid var(--c);border-radius:50%;opacity:0;pointer-events:none;animation:ring .8s ease-out .6s}
+@keyframes ring{from{opacity:.7;transform:scale(.5)}to{opacity:0;transform:scale(2.4)}}
+.rs.shake{animation:rise .6s both,shake .3s linear .62s}
+@keyframes shake{20%,60%{transform:translateX(7px)}40%,80%{transform:translateX(-7px)}}
+.rs-body{text-align:center}
+.rs h2{margin:8px 0;font-size:clamp(26px,7.5vw,36px)}
+.rs p{max-width:430px;margin:0 auto;color:var(--ink2)}
+.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:320px;margin:20px auto 0}
+.seg{display:block;height:12px;border-radius:6px;background:var(--paper2)}
+.seg.on{background:var(--c);transform-origin:left;animation:segIn .3s ease-out both;animation-delay:calc(var(--i)*90ms + .7s)}
+@keyframes segIn{from{transform:scaleX(0)}to{transform:none}}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px}
+.chips .big{padding:7px 14px;border-radius:999px;background:var(--mid);color:#fff;font-size:13px}
+.chips .big b{color:var(--gold)}
+.st{display:inline-block;padding:5px 12px;border-radius:999px;background:var(--paper2);color:var(--mid);font-size:12px;font-style:normal;font-weight:700;text-transform:capitalize;white-space:nowrap}
+.st-registered{background:#d6f0e3}
+.st-objected{background:#fbd9d5}
+.st-pending{background:#f9e9b8}
+.st-ended{background:#e4e2ea;color:#55525f}
+.rs-fine{margin-top:16px!important;font-size:12.5px;color:#6a6776!important}
+
+.lead-card{padding:24px 20px;border-top:6px solid var(--cta);border-radius:22px;background:var(--paper);color:var(--mid);box-shadow:0 28px 40px -20px rgba(0,0,0,.6);animation:rise .6s .15s both}
+.lead h3{margin-bottom:8px;font-size:26px}
+.lead>p{margin-bottom:20px;color:var(--ink2);font-size:15px}
+.lead label,.lead .lbl{display:block;margin-bottom:14px;font-size:14px;font-weight:600}
+.lead small{font-weight:500;color:#6a6776}
+.lead input,.lead select{display:block;width:100%;height:56px;margin-top:6px;padding:0 16px;border:2px solid #cfcabb;border-radius:14px;outline:0;background:#fff;font-size:17px;font-weight:500}
+.lead select{appearance:none;-webkit-appearance:none;padding-right:40px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2313121a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 16px center;font-size:16px}
+.lead input:focus,.lead select:focus{border-color:var(--mid);box-shadow:0 0 0 4px rgba(231,190,87,.5)}
+.lead [aria-invalid=true]{border-color:var(--coral)}
+.two{display:grid;gap:0 12px}
+.phone{display:flex;align-items:center;gap:8px}
+.phone span{display:grid;place-items:center;height:56px;margin-top:6px;padding:0 14px;border-radius:14px;background:var(--paper2);font-weight:700}
+.logo-add{display:inline-flex;align-items:center;gap:8px;margin:0 0 16px;padding:8px 14px;border:1.5px dashed #bdb7a6;border-radius:12px;background:transparent;font-size:14px;font-weight:600;color:var(--mid)}
+.logo-add svg{width:18px;height:18px}
+.logo-chip{display:flex;align-items:center;gap:10px;margin:0 0 16px;padding:8px 10px;border-radius:12px;background:#fff;border:1.5px solid #cfcabb;font-size:14px}
+.logo-chip img{width:34px;height:34px;object-fit:contain;border-radius:6px;background:var(--paper)}
+.logo-chip span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.logo-chip button{width:32px;height:32px;border:0;border-radius:8px;background:var(--paper2);font-size:18px;line-height:1}
+.lead .cta{margin-top:6px}
+.lead .err{text-align:center}
+.fine{margin-top:16px;text-align:center;color:#6a6776;font-size:13px}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+.sent{text-align:center}
+.sent-ok{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 10px;border-radius:50%;background:var(--mint);color:#fff;font-size:36px;font-weight:800;animation:pop .6s cubic-bezier(.3,1.8,.5,1) both}
+.sent-ok.warn{background:var(--burnt)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.sent h3{margin:4px 0 8px;font-size:26px}
+.sent>p{margin-bottom:18px;color:var(--ink2)}
+.score{display:flex;align-items:center;gap:14px;margin:0 0 18px;padding:14px;border-radius:16px;background:#fff;text-align:left}
+.ring{--p:0;--c:var(--mint);flex:none;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--paper2) 0)}
+.ring span{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fff;font-family:var(--display);font-size:18px;font-weight:800}
+.score .k{font-size:12.5px;color:#6a6776}
+.score .v{font-family:var(--display);font-size:19px;font-weight:800}
+.score .why{margin-top:4px;font-size:13px;color:var(--ink2)}
+.sent .cta{display:flex}
+.sent .cta+.cta{margin-top:16px}
+.sent .alt-note{margin-top:14px;font-size:13.5px;color:#6a6776}
+
+.ledger{padding:18px 18px 22px;border:1px solid var(--line);border-radius:22px;background:var(--mid2);animation:rise .6s .3s both}
+.ledger-t{margin-bottom:6px;font-family:var(--display);font-size:17px;font-weight:800}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.lrow .lm{display:flex;align-items:center;gap:12px;min-width:0}
+.lrow .lg{display:grid;place-items:center;flex:none;width:40px;height:40px;overflow:hidden;border-radius:10px;background:var(--mid3);font-family:var(--display);font-weight:800;color:var(--gold)}
+.lrow .lg img{width:100%;height:100%;object-fit:contain;background:#fff}
+.lrow b{display:block;font-size:16px;overflow-wrap:anywhere}
+.lrow small{font-size:13px;color:var(--soft)}
+.lr{display:grid;justify-items:end;gap:4px;text-align:right}
+.lrow.blur{filter:blur(6px);user-select:none;pointer-events:none}
+.more{margin-top:18px;text-align:center;color:var(--gold);font-size:15px;font-weight:600}
+
+/* Sections */
+.sheet{position:relative;z-index:2;margin-top:-30px;padding:56px 0;border-radius:30px 30px 0 0;background:var(--mist);color:var(--mid)}
+.sheet h2,.steps h2,.proof h2,.faqs h2{max-width:15ch;margin-bottom:14px;font-size:clamp(30px,8.6vw,52px)}
+.lede{max-width:46ch;margin-bottom:26px;color:var(--ink2);font-size:17px}
+.snap{display:flex;gap:14px;margin-inline:calc(var(--gut)*-1);padding:6px var(--gut) 26px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.snap::-webkit-scrollbar{display:none}
+.snap>*{flex:0 0 82%;scroll-snap-align:center}
+.pain{padding:18px 18px 24px;border-radius:24px;background:#fff;box-shadow:0 18px 30px -18px rgba(19,18,26,.25)}
+.art{margin-bottom:16px;padding:10px;border-radius:16px;background:linear-gradient(160deg,#fbf8f1,#efe9dc)}
+.art svg{width:100%;height:auto;max-height:160px}
+.pain h3{margin-bottom:6px;font-size:22px}
+.pain p{color:var(--ink2);font-size:15px}
+.reveal{opacity:0;transform:translateY(36px);transition:opacity .8s cubic-bezier(.2,.8,.2,1),transform .8s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+
+.steps{padding:24px 0 64px;background:var(--mist);color:var(--mid)}
+.tl-box{position:relative;margin:28px 0 34px}
+.tl{position:relative;display:grid;gap:34px;list-style:none}
+.tl-track{position:absolute;top:24px;bottom:24px;left:25px;width:3px;border-radius:3px;background:#d9d6e0}
+.tl-fill{display:block;width:100%;height:100%;border-radius:3px;background:var(--burnt);transform-origin:top;transform:scaleY(var(--f,0))}
+.tl li{position:relative;display:flex;gap:18px}
+.node{position:relative;z-index:1;display:grid;place-items:center;flex:none;width:52px;height:52px;border:3px solid #d9d6e0;border-radius:50%;background:#fff;color:#9a97a6;transition:all .35s}
+.node svg{width:24px;height:24px}
+.tl li.on .node{background:var(--gold);border-color:var(--mid);color:var(--mid);transform:scale(1.06)}
+.tl h3{margin:4px 0 6px;font-size:22px}
+.tl p{color:var(--ink2);font-size:15px}
+.steps .cta{max-width:380px}
+
+.proof{position:relative;overflow:hidden;padding:64px 0 48px;background:var(--mid);color:#fff}
+.r2{top:-120px;right:-240px;opacity:.11}
+.proof .wrap{position:relative}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:26px 16px;margin:30px 0}
+.stats b{display:block;font-family:var(--display);font-size:clamp(38px,11vw,60px);line-height:1;letter-spacing:-.03em;color:var(--gold);font-variant-numeric:tabular-nums}
+.stats>div>span{color:var(--smoke);font-size:14px}
+.snap.t>*{flex-basis:86%}
+.snap.t figure{position:relative;padding:22px;border:1px solid var(--line);border-radius:24px;background:var(--mid2)}
+.stars{display:flex;gap:3px;margin-bottom:12px;color:var(--gold)}
+.stars svg{width:16px;height:16px}
+.snap.t figure{display:flex;flex-direction:column}
+.rv-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.rv-top .stars{margin:0}
+.rv-tag{padding:3px 10px;border-radius:999px;background:rgba(231,190,87,.14);color:var(--gold);font-size:12px;font-weight:700;white-space:nowrap}
+.snap.t blockquote{margin-bottom:8px;font-size:16px;line-height:1.55;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+.snap.t figure.open blockquote{-webkit-line-clamp:unset;display:block}
+.rv-more{align-self:flex-start;margin-bottom:16px;padding:0;border:0;background:none;color:var(--gold);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.snap.t figcaption{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.av{display:grid;place-items:center;flex:none;width:46px;height:46px;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--coral));color:var(--mid);font-family:var(--display);font-weight:800;box-shadow:0 0 0 2px var(--mid2),0 0 0 4px rgba(231,190,87,.55)}
+.av img{width:100%;height:100%;object-fit:cover}
+.snap.t figcaption b{display:block}
+.snap.t figcaption small{display:block;font-size:13px;color:var(--soft);line-height:1.35}
+.snap.t figcaption .svc{margin-top:2px;font-size:12px;color:#77748a}
+
+.faqs{padding:64px 0;background:var(--mist);color:var(--mid)}
+.faq{border-bottom:1.5px solid #d9d6e0}
+.faq button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:64px;padding:20px 0;border:0;background:none;text-align:left;font-family:var(--display);font-size:19px;font-weight:800}
+.faq i{position:relative;flex:none;width:24px;height:24px}
+.faq i:before,.faq i:after{content:"";position:absolute;top:11px;left:4px;right:4px;height:2.5px;border-radius:2px;background:var(--mid);transition:transform .3s}
+.faq i:after{transform:rotate(90deg)}
+.faq.on i:after{transform:rotate(0)}
+.faq-a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s}
+.faq-a p{overflow:hidden;color:var(--ink2)}
+.faq.on .faq-a{grid-template-rows:1fr}
+.faq.on .faq-a p{padding-bottom:20px}
+
+.final{position:relative;overflow:hidden;padding:72px 0 80px;background:var(--mid);color:#fff;text-align:center}
+.final .wrap{position:relative}
+.final h2{max-width:14ch;margin:0 auto 12px;font-size:clamp(32px,9vw,56px)}
+.final p{margin-bottom:28px;color:var(--smoke)}
+.final .cta{max-width:360px}
+
+.ftr{padding:40px 0 120px;background:#0c0b10;color:var(--smoke);font-size:14px}
+.ftr .logo{height:24px}
+.ftr p{margin-top:14px}
+.ftr a{color:#fff;text-decoration:none}
+.ftr nav{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px}
+.ftr nav a{color:var(--smoke);text-decoration:underline;text-underline-offset:3px}
+.ftr small{display:block;margin-top:18px;color:var(--soft)}
+
+.sticky{position:fixed;z-index:50;left:0;right:0;bottom:0;padding:12px var(--gut) calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(19,18,26,.94);transform:translateY(115%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
+.sticky.show{transform:none}
+.sticky .cta{min-height:54px;font-size:17px}
+
+/* Layout order on phones: slip → tries → WhatsApp → trust */
+.hero-right{display:contents}
+.slip-wrap{order:1}.tries{order:2}.wa-wrap{order:3}.trust{order:4}
+
+@media (min-width:480px){.two{grid-template-columns:1fr 1fr}}
+@media (min-width:760px){
+  :root{--gut:32px}
+  .hero{padding:124px 0 76px}
+  .sub{font-size:19px}
+  .snap{display:grid;grid-template-columns:repeat(3,1fr);margin-inline:0;padding:6px 0 0;overflow:visible}
+  .snap>*,.snap.t>*{flex:none}
+  .stats{grid-template-columns:repeat(4,1fr)}
+  .tl-box{max-width:560px}
+  .sticky{display:none}
+  .verdict{grid-template-columns:1.1fr .9fr;align-items:start}
+  .verdict.solo{grid-template-columns:minmax(0,560px);justify-content:center}
+  .ledger{grid-column:1/-1}
+  .sheet{margin-top:-44px;padding:88px 0;border-radius:44px 44px 0 0}
+  .sheet h2,.steps h2,.proof h2,.faqs h2{max-width:18ch}
 }
-.card h2{text-align:center}
-@media (min-width:960px){.card h2{text-align:left}}
-body.modal-open{overflow:hidden}
-@media (prefers-reduced-motion:reduce){.modal,.sheet{transition:none}}
-
-/* ===== Trust row + notes ===== */
-.trust{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0 0;padding:0;list-style:none}
-.trust li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:4px 6px;font-size:.8rem;line-height:1.3;color:var(--muted)}
-.trust li + li{border-left:1px solid var(--line)}
-.trust li b{display:block;color:var(--ink);font-weight:600}
-.trust svg{flex:0 0 auto;width:32px;height:32px}
-@media (min-width:480px){.trust li{flex-direction:row;text-align:left;gap:8px;font-size:.84rem}.trust svg{width:34px;height:34px}}
-@media (min-width:768px){
-  .trust{margin-top:40px}
-  .trust li{justify-content:center;gap:14px;font-size:1.15rem;padding:6px 10px}
-  .trust li b{display:inline}
-  .trust svg{width:48px;height:48px}
+@media (min-width:1000px){
+  .hero-in{display:grid;grid-template-columns:1.05fr .95fr;column-gap:72px;grid-template-rows:1fr auto auto auto 1fr;grid-template-areas:". right" "copy right" "tries right" "trust right" ". right"}
+  .hero-copy{grid-area:copy}
+  .hero-copy,.tries,.trust{align-self:start}
+  .tries{grid-area:tries}
+  .trust{grid-area:trust;grid-template-columns:1fr}
+  .hero-right{grid-area:right;display:grid;justify-items:end;gap:8px}
+  .slip-wrap{width:100%;margin-top:0;transform:rotate(1.6deg)}
+  .slip input{font-size:38px}
+  .wa-wrap{width:min(100%,420px);margin-top:20px}
+  .wa-body{min-height:330px}
+  .rosette{width:760px;height:760px;top:20px;right:-160px}
 }
-.notes{display:grid;gap:8px;margin-top:18px;padding:16px 0 18px;border-top:1px solid var(--line);font-size:.86rem;text-align:center}
-.notes p:first-child{display:flex;align-items:flex-start;justify-content:center;gap:8px;color:var(--ink-2)}
-.notes p:first-child svg{flex:0 0 18px;margin-top:2px}
-.notes em{color:var(--muted)}
-@media (min-width:768px){.notes{grid-template-columns:auto auto;justify-content:space-between;align-items:center;text-align:left;font-size:.92rem}}
-
-/* ===== Content sections (SEO) ===== */
-.sec{padding:48px 0}
-@media (min-width:960px){.sec{padding:84px 0}}
-.sec-soft{background:#fffbef}
-.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.1em;color:var(--brand-d);text-transform:uppercase;margin-bottom:8px}
-.sec h2{font-size:clamp(1.5rem,5vw,2.25rem);font-weight:700;margin-bottom:12px}
-.sec .intro{color:var(--muted);max-width:720px;margin-bottom:26px;font-size:1rem}
-.center{text-align:center}
-.center .intro{margin-left:auto;margin-right:auto}
-.steps{display:grid;gap:16px;list-style:none;margin:0;padding:0;counter-reset:s}
-@media (min-width:768px){.steps{grid-template-columns:repeat(3,1fr);gap:22px}}
-.steps li{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left;display:grid;grid-template-columns:40px 1fr;column-gap:14px;align-items:start}
-.steps li::before{content:counter(s);grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--brand);color:var(--ink);font-weight:700}
-@media (min-width:768px){.steps li{display:block;padding:22px 22px 24px;border-radius:18px}.steps li::before{margin-bottom:14px}}
-/* How it works: steps left, sample score gauge right */
-.how-grid{display:grid;gap:32px;align-items:center}
-@media (min-width:960px){.how-grid{grid-template-columns:1.1fr .9fr;gap:56px}}
-.how-copy .intro b{color:var(--ink)}
-@media (max-width:959px){.how-copy{text-align:center}.how-copy .intro{margin-left:auto;margin-right:auto}}
-@media (min-width:768px){.steps-v{grid-template-columns:1fr;gap:14px}.steps-v li{display:grid;padding:18px 20px}.steps-v li::before{margin-bottom:0}}
-.how-cta{display:inline-flex;align-items:center;gap:8px;margin-top:22px;padding:13px 24px;border-radius:999px;background:var(--brand);color:var(--ink);font-weight:600;text-decoration:none;box-shadow:0 10px 22px rgba(252,196,25,.35);transition:transform .1s}
-.how-cta:hover{transform:translateY(-1px)}
-.gauge-card{margin:0;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px 18px 22px;box-shadow:0 24px 48px -24px rgba(15,23,42,.18);text-align:center;width:100%;max-width:440px;justify-self:center}
-@media (min-width:640px){.gauge-card{padding:24px 26px 26px}}
-.gc-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
-.gc-tag{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-d);background:var(--brand-soft);border-radius:999px;padding:4px 10px}
-.gc-brand{font-size:.82rem;color:var(--muted)}
-.gauge{display:block;width:100%;max-width:300px;height:auto;margin:0 auto}
-.g-needle{transform-box:view-box;transform-origin:120px 120px;transform:rotate(0deg);transition:transform 1.4s cubic-bezier(.22,1.2,.36,1)}
-.gauge-card.on .g-needle{transform:rotate(147.6deg)}
-@media (prefers-reduced-motion:reduce){.g-needle{transition:none}}
-.gc-pct{margin:6px 0 0;font-size:2.6rem;font-weight:700;line-height:1;color:var(--ink)}
-.gc-pct span{font-size:1.4rem}
-.gc-k{margin:6px 0 10px;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.gc-verdict{display:inline-block;padding:6px 14px;border-radius:999px;background:#ecfdf3;color:#166534;font-size:.88rem;font-weight:600}
-.gc-legend{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:.72rem;line-height:1.35;color:var(--muted)}
-.gc-legend i{display:block;width:22px;height:5px;border-radius:3px;margin:0 auto 6px}
-.gc-legend b{color:var(--ink-2);font-weight:600}
-.gc-checks{list-style:none;margin:16px 0 0;padding:0;text-align:left;font-size:.88rem;color:var(--ink-2)}
-.gc-checks li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px dashed var(--line)}
-.gc-checks b{margin-left:auto;font-weight:600;color:var(--ink);white-space:nowrap}
-.gc-checks span{flex:0 0 auto;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-weight:700}
-.gc-checks .ok{background:#ecfdf3;color:#16a34a}
-.gc-checks .mid{background:#fff7e6;color:#b45309}
-.gauge-card figcaption{margin-top:14px;font-size:.82rem;color:var(--muted)}
-.steps h3,.covers h3{font-size:1.08rem;font-weight:600;margin-bottom:6px}
-.steps p,.covers p{font-size:.95rem;color:var(--muted)}
-.covers{display:grid;gap:14px;list-style:none;margin:0;padding:0}
-@media (min-width:640px){.covers{grid-template-columns:1fr 1fr}}
-@media (min-width:1024px){.covers{grid-template-columns:repeat(3,1fr);gap:18px}}
-.covers li{display:flex;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
-.covers .ic{flex:0 0 42px;height:42px;border-radius:12px;background:var(--brand-soft);display:grid;place-items:center;color:var(--ink)}
-.two{display:grid;gap:28px}
-@media (min-width:960px){.two{grid-template-columns:1fr 1fr;gap:56px;align-items:center}}
-.prose p{margin-bottom:14px;color:var(--ink-2)}
-.ticks{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.ticks li{position:relative;padding-left:32px;color:var(--ink-2)}
-.ticks li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:#dcfce7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%2316a34a' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center no-repeat}
-.ticks b{color:var(--ink)}
-.cta-band{background:var(--ink);color:#cbd5e1;border-radius:24px;padding:30px 22px;display:grid;gap:18px;align-items:center}
-@media (min-width:860px){.cta-band{grid-template-columns:1fr auto;padding:40px 48px}}
-.cta-band h2{color:#fff;margin-bottom:6px}
-.cta-band .btn{margin:0}
-@media (min-width:860px){.cta-band .btn{min-width:260px}}
-.cta-band .ghost{display:block;margin-top:10px;text-align:center;color:#fff;font-weight:500;font-size:.92rem}
-.faq{max-width:820px;margin:0 auto;display:grid;gap:12px}
-.faq details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:0 18px}
-.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 0;font-weight:600;color:var(--ink);min-height:48px}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";flex:0 0 28px;height:28px;border-radius:50%;background:var(--brand-soft);display:grid;place-items:center;font-size:1.2rem;font-weight:500}
-.faq details[open] summary::after{content:"–"}
-.faq details p{padding:0 0 18px;color:var(--muted)}
-
-/* ===== Footer ===== */
-.site-footer{background:#0b1220;color:#94a3b8;padding:48px 0 24px;font-size:.9rem}
-.site-footer h2{color:#fff;font-size:.95rem;margin-bottom:12px}
-.site-footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.site-footer a{text-decoration:none}
-.site-footer a:hover{color:#fff}
-.fgrid{display:grid;gap:28px;grid-template-columns:1fr 1fr}
-.fbrand{grid-column:1/-1}
-@media (min-width:860px){.fgrid{grid-template-columns:1.6fr 1fr 1fr 1fr}.fbrand{grid-column:auto}}
-.fbrand p{max-width:340px}
-@media (max-width:374px){.card{padding:18px 14px 20px}.btn{font-size:1rem;padding:10px 14px;gap:8px}.btn-wa{font-size:.95rem}.btn-wa .wa{padding-right:10px}.btn-wa .wa svg{width:28px;height:28px}.grp .cc{padding:0 10px 0 14px}}
-.legal{margin-top:36px;padding-top:20px;border-top:1px solid #1e293b;font-size:.8rem;line-height:1.6}
-/* ===== Sticky phone CTA (shown only after the form scrolls away) ===== */
-.mbar{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(15,23,42,.08);transform:translateY(110%);transition:transform .25s ease}
-.mbar.show{transform:none}
-.mbar .btn{margin:0;min-height:50px;font-size:1rem;box-shadow:none}
-@media (min-width:960px){.mbar{display:none}}
-@media (max-width:959px){body.has-mbar .site-footer{padding-bottom:96px}}
-
-/* ===== Campaign mode (/trademark-search/<campaign>) — full site navbar (same as general page); footer trimmed ===== */
-.campaign .site-footer nav[aria-label="Services"],.campaign .site-footer nav[aria-label="Company"]{display:none!important}
-/* Translated page (?lang=…): Indic scripts break with letter-spacing and need taller lines; Urdu is RTL */
-html.i18n *{letter-spacing:normal!important}
-html.i18n h1,html.i18n h2,html.i18n h3{line-height:1.35}
-html.i18n body{line-height:1.7}
-html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation:none!important;transition:none!important}
+  .reveal{opacity:1;transform:none}
+  .wa.anim .wa-msg,.wa.anim .wa-typing{opacity:1;transform:none}
+  .wa.anim .wa-typing{display:none}
+  .wa.anim .seg-wa{transform:none}
+}
 </style>
 
 <!-- ============ LANGUAGE ============
   ?lang=hi|bn|te|mr|ta|gu|kn|ml|or|pa|as|ur shows the page in that language (kept for
   the tab; ?lang=en switches back). Translations: /trademark-search/meta/i18n/<lang>.js,
-  made with Qwen by scripts/translate-tm-meta.mjs (re-run it after changing any copy).
-  I18N_V is bumped by that script so browsers fetch the new files. -->
+  made by scripts/translate-tm-meta.mjs (re-run it after changing any copy — strings
+  without a translation stay in English). -->
 <script>
 (function () {
   var I18N_V = "2a0d8a15";
@@ -523,7 +464,7 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
   if (!FONTS[l]) return;
   var h = document.documentElement;
   h.lang = l + "-IN"; h.classList.add("i18n"); if (l === "ur") h.dir = "rtl";
-  h.style.setProperty("--font", '"Poppins","' + FONTS[l].replace(/\+/g, " ") + '","Poppins Fallback",system-ui,sans-serif');
+  h.style.setProperty("--font", '"DM Sans","' + FONTS[l].replace(/\+/g, " ") + '",system-ui,sans-serif');
   document.write(
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=' + FONTS[l] + ':wght@400;600;700&display=swap">' +
     '<script src="/trademark-search/meta/i18n/i18n.js?v=' + I18N_V + '"><\/script>' +
@@ -533,205 +474,153 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
 </head>
 <body>
 
-<header class="site-header">
-  <nav class="nav-bar" aria-label="Main">
-    <a class="nav-logo" href="/" aria-label="Bizpole home">
-      <img src="/trademark-registration/img/logo-one.webp" alt="Bizpole One" width="100" height="56">
-    </a>
+<!-- Reusable SVG symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></g></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></g></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21l1.65-4.6A8.5 8.5 0 1 1 7.6 19.4z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1.1 2 .9c-.2 1.3-1.2 2-2.4 1.8-2.9-.5-5.3-2.9-5.8-5.8-.2-1.2.5-2.2 1.8-2.4l.9 2z"/></g></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></g></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/></g></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></symbol>
+  <!-- guilloche rosette, like the pattern on a registry certificate -->
+  <symbol id="rosette" viewBox="0 0 400 400"><g fill="none" stroke="currentColor" stroke-width=".7">
+    <ellipse cx="200" cy="200" rx="190" ry="62"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(6.43 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(12.86 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(19.29 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(25.71 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(32.14 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(38.57 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(45 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(51.43 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(57.86 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(64.29 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(70.71 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(77.14 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(83.57 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(90 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(96.43 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(102.86 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(109.29 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(115.71 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(122.14 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(128.57 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(135 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(141.43 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(147.86 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(154.29 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(160.71 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(167.14 200 200)"/><ellipse cx="200" cy="200" rx="190" ry="62" transform="rotate(173.57 200 200)"/>
+    <circle cx="200" cy="200" r="196"/><circle cx="200" cy="200" r="70"/></g></symbol>
+</svg>
 
-    <ul class="nav-links">
-      <li><a href="/services">Services</a></li>
-      <li><a href="/products">Product</a></li>
-      <li>
-        <a class="nav-pill" href="/bizpoleone">Bizpole One
-          <span class="nav-new">New<svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 7.5 L5.5 2.5"/><path d="M7.5 9 L11.5 5"/><path d="M8.5 12 L13.5 11"/></svg></span>
-        </a>
-      </li>
-      <li><a href="/partners">Partners</a></li>
-      <li><a href="/trademark-search" aria-current="page">Trademark Search</a></li>
-    </ul>
-
-    <div class="nav-right" data-auth="out">
-      <a class="nav-btn nav-signin" href="/?signin=1">Sign In</a>
-      <a class="nav-btn nav-cta" href="/startbusiness">Get Started Business</a>
-    </div>
-    <div class="nav-right" data-auth="in" hidden>
-      <a class="nav-btn nav-dash" href="/dashboard/bizpoleone">Dashboard →</a>
-    </div>
-
-    <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navMobile">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path id="navToggleIcon" d="M3 6h18M3 12h18M3 18h18"/></svg>
-    </button>
-  </nav>
-
-  <div class="nav-mobile" id="navMobile" hidden>
-    <ul>
-      <li><a href="/services">Services</a></li>
-      <li><a href="/products">Product</a></li>
-      <li><a href="/bizpoleone">Bizpole One<span class="nav-new">New</span></a></li>
-      <li><a href="/partners">Partners</a></li>
-      <li><a href="/trademark-search" aria-current="page">Trademark Search</a></li>
-    </ul>
-    <div class="nav-mobile-ctas" data-auth="out">
-      <a class="nav-m-signin" href="/?signin=1">Sign In</a>
-      <a class="nav-m-cta" href="/startbusiness">Get Started</a>
-    </div>
-    <div class="nav-mobile-ctas" data-auth="in" hidden>
-      <a class="nav-m-dash" href="/dashboard">Dashboard</a>
-    </div>
+<header class="hdr">
+  <div class="wrap hdr-in">
+    <img class="logo" src="/trademark-search/img/bizpole-white.webp" alt="Bizpole" width="101" height="28">
+    <a class="hdr-call" href="tel:+919539995533"><svg aria-hidden="true"><use href="#i-phone"/></svg>Call us</a>
   </div>
 </header>
 
-<main>
-<!-- ================= HERO + SEARCH ================= -->
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap">
-    <div class="hero-top">
-      <svg class="hero-art" viewBox="0 0 420 340" role="img" aria-label="Trademark registration certificate, ® medallion and magnifying glass">
-          <defs>
-            <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE07A"/><stop offset=".45" stop-color="#F7B500"/><stop offset="1" stop-color="#C97A00"/></linearGradient>
-            <linearGradient id="tgi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset="1" stop-color="#F5B300"/></linearGradient>
-            <linearGradient id="tp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ECEDF1"/></linearGradient>
-            <linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD54A"/><stop offset="1" stop-color="#E8A400"/></linearGradient>
-            <radialGradient id="tl" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#DDE6F0" stop-opacity=".35"/></radialGradient>
-            <filter id="ts" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#B07A00" flood-opacity=".25"/></filter>
-          </defs>
-          <g filter="url(#ts)"><rect x="270" y="250" width="140" height="26" rx="5" fill="url(#tb)"/><rect x="270" y="270" width="140" height="6" fill="#FFF6D6"/><rect x="282" y="226" width="118" height="26" rx="5" fill="#FFF2C2"/><rect x="282" y="226" width="118" height="8" rx="4" fill="#FFE38A"/></g>
-          <g transform="rotate(-10 230 140)" filter="url(#ts)"><rect x="150" y="30" width="170" height="220" rx="16" fill="url(#tp)" stroke="#E2E4EA"/><circle cx="235" cy="72" r="13" fill="none" stroke="#6B7280" stroke-width="2"/><path d="M229 78L235 62L241 78Z" fill="#6B7280"/><rect x="227" y="88" width="16" height="3" rx="1.5" fill="#9CA3AF"/><text x="235" y="118" text-anchor="middle" font-size="13" font-weight="800" fill="#374151" font-family="Arial,sans-serif">TRADEMARK</text><text x="235" y="134" text-anchor="middle" font-size="11" font-weight="700" fill="#4B5563" font-family="Arial,sans-serif">REGISTRATION</text><rect x="185" y="152" width="100" height="5" rx="2.5" fill="#E5E7EB"/><rect x="195" y="164" width="80" height="5" rx="2.5" fill="#E5E7EB"/><rect x="190" y="176" width="90" height="5" rx="2.5" fill="#E5E7EB"/></g>
-          <g transform="translate(372 46) rotate(12)" filter="url(#ts)"><path d="M0-26L22-18V2C22 16 11 26 0 31-11 26-22 16-22 2V-18Z" fill="url(#tg)"/><path d="M-9 1L-2 8 10-6" stroke="#FFF7D6" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
-          <g filter="url(#ts)"><circle cx="130" cy="200" r="78" fill="url(#tg)"/><circle cx="130" cy="200" r="62" fill="url(#tgi)" stroke="#D18A00" stroke-width="3"/><text x="130" y="232" text-anchor="middle" font-size="92" font-weight="900" fill="#E39A00" stroke="#B86E00" stroke-width="2" font-family="Georgia,'Times New Roman',serif">R</text><ellipse cx="102" cy="160" rx="26" ry="12" fill="#fff" opacity=".35" transform="rotate(-30 102 160)"/></g>
-          <g filter="url(#ts)"><line x1="352" y1="210" x2="392" y2="282" stroke="#111827" stroke-width="18" stroke-linecap="round"/><line x1="344" y1="196" x2="354" y2="214" stroke="#374151" stroke-width="14" stroke-linecap="round"/><circle cx="318" cy="148" r="52" fill="url(#tl)" stroke="#111827" stroke-width="12"/><path d="M290 128A34 34 0 0 1 320 112" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".8"/></g>
-          <g stroke="#F5B300" stroke-width="4" stroke-linecap="round"><line x1="60" y1="96" x2="44" y2="84"/><line x1="54" y1="118" x2="34" y2="118"/><line x1="76" y1="80" x2="70" y2="62"/></g>
+<main id="top">
+<!-- ================= HERO (idle state) ================= -->
+<section class="hero" id="hero" aria-labelledby="hero-title">
+  <div class="grain" aria-hidden="true"></div>
+  <div class="glow g1" aria-hidden="true"></div>
+  <div class="glow g2" aria-hidden="true"></div>
+  <svg class="rosette" aria-hidden="true"><use href="#rosette"/></svg>
+
+  <div class="wrap hero-in">
+    <div class="hero-copy">
+      <span class="live rise"><span class="dot" aria-hidden="true"></span><b id="tm-count">247</b> brand names checked so far</span>
+      <h1 class="h1" id="hero-title" aria-label="Check your Trademark for free">
+        <span class="w" aria-hidden="true"><span class="wi" style="--i:0">Check</span></span><span class="w" aria-hidden="true"><span class="wi" style="--i:1">your</span></span><span class="w" aria-hidden="true"><span class="wi hl" style="--i:2">Trademark</span></span><span class="w" aria-hidden="true"><span class="wi" style="--i:3">for</span></span><span class="w" aria-hidden="true"><span class="wi" style="--i:4">free</span></span>
+      </h1>
+      <p class="sub rise" style="--d:450ms">See if your brand name is already registered in India. It takes 10 seconds, and the full report comes to your WhatsApp, free.</p>
+    </div>
+
+    <div class="hero-right">
+      <div class="slip-wrap rise" style="--d:550ms">
+        <svg class="seal" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><path id="sealPath" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/></defs>
+          <circle cx="60" cy="60" r="58" fill="#13121A"/>
+          <circle cx="60" cy="60" r="55" fill="none" stroke="#E7BE57" stroke-width="1" stroke-dasharray="2 3"/>
+          <g class="seal-text"><text fill="#E7BE57" font-size="8.6" font-weight="700" font-family="DM Sans, sans-serif"><textPath href="#sealPath" textLength="276" lengthAdjust="spacing">INDIAN TRADEMARK REGISTRY • FREE CHECK • </textPath></text></g>
+          <circle cx="60" cy="60" r="24" fill="#E7BE57"/>
+          <text x="60" y="70" text-anchor="middle" font-size="30" font-weight="800" fill="#13121A" font-family="Bricolage Grotesque, sans-serif">®</text>
         </svg>
-      <div class="hero-copy">
-        <p class="badge live"><span class="live-dot" aria-hidden="true"></span><b id="tm-count">247</b>&nbsp;brand names checked so far</p>
-        <h1 id="hero-title">Check your brand name<br> before you <span>invest.</span></h1>
-        <p class="lede">Free trademark search, clear insights and guided registration support — all in one place. Get your report instantly on WhatsApp.</p>
+        <form class="slip" id="check" novalidate>
+          <div class="slip-up">
+            <p class="slip-t"><svg aria-hidden="true"><use href="#i-search"/></svg>Brand name check</p>
+            <label for="brand-input">Your brand name</label>
+            <input id="brand-input" name="brand" maxlength="100" autocomplete="off" autocapitalize="words" enterkeyhint="search" spellcheck="false" placeholder="Your brand name" data-noi18n>
+            <p class="err" id="err0" role="alert" hidden></p>
+          </div>
+          <div class="slip-low">
+            <button class="cta" id="check-btn" type="submit">Check my name</button>
+            <p class="slip-note">Free · About 10 seconds · No sign-up</p>
+          </div>
+        </form>
+      </div>
+
+      <div class="wa-wrap rise" style="--d:750ms">
+        <p class="wa-t">This is how your free report arrives</p>
+        <div class="wa" id="wa" role="img" aria-label="Sample WhatsApp chat: Bizpole sends a free trademark report with the conflict risk and next steps.">
+          <div class="wa-bar"><span class="wa-av"><img src="/trademark-search/img/bizpole-dark.webp" alt="" width="30" height="8"></span><div><b>Bizpole</b><small>online</small></div></div>
+          <div class="wa-body">
+            <div class="wa-typing"><i></i><i></i><i></i></div>
+            <div class="wa-msg m1">Hi! Your free trademark report for <b>PETJOY</b> is ready.<span class="wa-time">10:42 <span class="tick">✓✓</span></span></div>
+            <div class="wa-msg m2 wa-card">
+              <div class="wa-card-h"><b>Trademark report</b><em>Sample</em></div>
+              <div class="wa-card-name">PETJOY</div>
+              <div class="meter-wa"><i class="seg-wa on"></i><i class="seg-wa on"></i><i class="seg-wa on"></i><i class="seg-wa on"></i><i class="seg-wa"></i></div>
+              <dl>
+                <div><dt>Conflict risk</dt><dd>High</dd></div>
+                <div><dt>Similar marks found</dt><dd>251</dd></div>
+                <div><dt>Owners and classes</dt><dd>Listed</dd></div>
+                <div><dt>Expert advice</dt><dd>Included</dd></div>
+              </dl>
+              <span class="wa-time">10:42 <span class="tick">✓✓</span></span>
+            </div>
+            <div class="wa-msg m3">An expert will message you within 2 hours with your next step.<span class="wa-time">10:43 <span class="tick">✓✓</span></span></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <ul class="hl" aria-label="What you get that others don't">
-      <li><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.65-4.6A8.5 8.5 0 1 1 7.6 19.4z"/><path d="M9 10.5c.5 1.6 1.9 3 3.5 3.5l1.2-1.1 2 .9c-.2 1.3-1.2 2-2.4 1.8-2.9-.5-5.3-2.9-5.8-5.8-.2-1.2.5-2.2 1.8-2.4l.9 2z"/></svg></span><span><b>Check availability</b><small>Report saved in your WhatsApp chat</small></span></li>
-      <li><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 17a9 9 0 1 1 17 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/></svg></span><span><b>Get insights</b><small>Your approval odds, <span style="white-space:nowrap">0–100</span></small></span></li>
-      <li><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg></span><span><b>Sound-alike check</b><small>Spots matching and similar marks</small></span></li>
-      <li><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M16.5 3.5l1.5 1.5 3-3"/></svg></span><span><b>Protect your brand</b><small>Guided support to file it</small></span></li>
-    </ul>
-
-    <form class="search" id="check" novalidate>
-      <div class="tabs" role="tablist" aria-label="Search by">
-        <button type="button" class="tab" role="tab" aria-selected="true" data-type="WORD_MARK" data-ph="Enter your brand name (e.g. Bizpole)" data-ph-s="Enter your brand name">Brand name</button>
-        <button type="button" class="tab" role="tab" aria-selected="false" data-type="IMAGE">Logo</button>
-      </div>
-      <div class="srow">
-        <div class="sbox" id="sbox">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <label for="q" class="sr-only">Search</label>
-          <input id="q" name="q" type="search" maxlength="100" autocomplete="off" autocapitalize="words" enterkeyhint="search" placeholder="Enter your brand name (e.g. Bizpole)">
-          <button type="button" class="drop" id="drop" hidden>Upload your logo (PNG or JPG, up to 2 MB)</button>
-          <span class="chip" id="chip" hidden><img id="chip-img" alt="" width="28" height="28"><span id="chip-name"></span><button type="button" id="chip-x" aria-label="Remove logo">&times;</button></span>
-          <button type="button" class="addlogo" id="addlogo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>Add logo</span></button>
-          <input type="file" id="logo" accept="image/png,image/jpeg" hidden>
-        </div>
-        <label for="cls" class="sr-only">Trademark class</label>
-        <select class="cls" id="cls" name="cls"><option value="">All classes</option><option value="1">Class 1 – Industrial &amp; Scientific Chemicals</option><option value="2">Class 2 – Paints, Varnishes &amp; Colorants</option><option value="3">Class 3 – Cosmetics &amp; Cleaning Preparations</option><option value="4">Class 4 – Industrial Oils, Lubricants &amp; Fuels</option><option value="5">Class 5 – Pharmaceuticals &amp; Medical Preparations</option><option value="6">Class 6 – Common Metals &amp; Metal Goods</option><option value="7">Class 7 – Machines &amp; Machine Tools</option><option value="8">Class 8 – Hand Tools &amp; Cutlery</option><option value="9">Class 9 – Software, Electronics &amp; Scientific Apparatus</option><option value="10">Class 10 – Medical &amp; Surgical Instruments</option><option value="11">Class 11 – Lighting, Heating &amp; Sanitary Apparatus</option><option value="12">Class 12 – Vehicles</option><option value="13">Class 13 – Firearms &amp; Fireworks</option><option value="14">Class 14 – Jewellery &amp; Precious Metals</option><option value="15">Class 15 – Musical Instruments</option><option value="16">Class 16 – Paper, Stationery &amp; Printed Matter</option><option value="17">Class 17 – Rubber, Plastics &amp; Insulating Materials</option><option value="18">Class 18 – Leather Goods &amp; Bags</option><option value="19">Class 19 – Building Materials (Non-metallic)</option><option value="20">Class 20 – Furniture &amp; Furnishings</option><option value="21">Class 21 – Household &amp; Kitchen Utensils</option><option value="22">Class 22 – Ropes, Nets &amp; Tents</option><option value="23">Class 23 – Yarns &amp; Threads</option><option value="24">Class 24 – Textiles &amp; Textile Goods</option><option value="25">Class 25 – Clothing, Footwear &amp; Headgear</option><option value="26">Class 26 – Lace, Embroidery &amp; Fancy Goods</option><option value="27">Class 27 – Carpets &amp; Floor Coverings</option><option value="28">Class 28 – Games, Toys &amp; Sporting Goods</option><option value="29">Class 29 – Meat, Fish, Dairy &amp; Preserved Foods</option><option value="30">Class 30 – Coffee, Tea, Bakery &amp; Staple Foods</option><option value="31">Class 31 – Agricultural &amp; Horticultural Products</option><option value="32">Class 32 – Beers &amp; Non-alcoholic Beverages</option><option value="33">Class 33 – Alcoholic Beverages</option><option value="34">Class 34 – Tobacco &amp; Smokers&#39; Articles</option><option value="35">Class 35 – Advertising &amp; Business Management</option><option value="36">Class 36 – Insurance &amp; Financial Services</option><option value="37">Class 37 – Construction &amp; Repair Services</option><option value="38">Class 38 – Telecommunications</option><option value="39">Class 39 – Transport, Packaging &amp; Storage</option><option value="40">Class 40 – Treatment of Materials</option><option value="41">Class 41 – Education, Training &amp; Entertainment</option><option value="42">Class 42 – IT, Scientific &amp; Design Services</option><option value="43">Class 43 – Food, Drink &amp; Accommodation Services</option><option value="44">Class 44 – Medical, Beauty &amp; Agricultural Services</option><option value="45">Class 45 – Legal &amp; Security Services</option></select>
-        <button class="sbtn" type="submit">Search</button>
-        <a class="hist" id="hist" href="/dashboard/bizpoleone/trademark-search" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</a>
-      </div>
-      <div class="err" id="err0" role="alert"></div>
-      <p class="quota">10 free searches included · report on WhatsApp</p>
-    </form>
-
-    <!-- Filled after the popup sends the report: score + matches under the search bar -->
-    <section class="res" id="res" aria-live="polite" hidden>
-      <p class="res-ok" id="res-ok"></p>
-      <div class="res-head">
-        <div class="res-score" id="res-score" hidden>
-          <div class="ring" id="res-ring"><span id="res-pct"></span></div>
-          <div><p class="res-k">Probability of registration</p><p class="res-v" id="res-verdict"></p></div>
-        </div>
-        <div class="res-sum">
-          <p class="res-k">Results for</p>
-          <p class="res-q" id="res-q"></p>
-          <p class="res-n" id="res-n"></p>
-        </div>
-      </div>
-      <p class="res-why" id="res-why" hidden></p>
-      <ul class="res-list" id="res-list"></ul>
-      <div class="res-act">
-        <a class="btn" id="res-report" href="#" hidden>View full report →</a>
-        <p class="res-alt" id="res-alt" hidden>Open the report link we sent you on WhatsApp to see the full report.</p>
-      </div>
-    </section>
-
-    <ul class="trust" aria-label="Why use this search">
-      <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#fcc419"/><path d="M15 24.5l6 6 12-13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>100%</b> Free</span></li>
-      <li><svg viewBox="0 0 48 48" fill="none" stroke="#f5b301" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="34" height="24" rx="4"/><path d="M4 18h34M10 27h8"/><circle cx="35" cy="33" r="8" fill="#fff"/><path d="M30 38l10-10"/></svg><span><b>No payment</b> required</span></li>
-      <li><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#25d366" d="M16 2C8.3 2 2 8.2 2 15.8c0 2.7.8 5.2 2.2 7.4L2 30l7-2.2c2.1 1.2 4.5 1.8 7 1.8 7.7 0 14-6.2 14-13.8S23.7 2 16 2z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.5.1-2.4-.2-.5-.2-1.3-.4-2.2-.8-3.8-1.6-6.3-5.4-6.5-5.7-.2-.2-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.4 1-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.5 1.1 2.7.1.2.1.4 0 .6-.1.2-.2.4-.3.6l-.5.6c-.2.2-.4.4-.2.7.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.2.8-.1.2-.3.9-1.1 1.2-1.4.2-.4.5-.3.8-.2.3.1 2.1 1 2.5 1.2.4.2.6.3.7.4.1.2.1.9-.1 1.8z"/></svg><span><b>Report on</b> WhatsApp</span></li>
-    </ul>
-    <div class="notes">
-      <p><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="#fcc419"/><path d="M8 12l3 3 5-5.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Your details are used only to prepare and send your report. No spam.</p>
-      <p><em>Search results are preliminary information, not a legal opinion or a guarantee that a mark can be registered. Final availability depends on detailed review and the Registry process.</em></p>
+    <div class="tries rise" style="--d:850ms">
+      <span>No name yet? Try</span>
+      <button type="button" data-try="Petjoy" data-noi18n>Petjoy</button>
+      <button type="button" data-try="Zestora" data-noi18n>Zestora</button>
+      <button type="button" data-try="Kaveri Foods" data-noi18n>Kaveri Foods</button>
     </div>
+    <ul class="trust rise" style="--d:950ms">
+      <li><svg aria-hidden="true"><use href="#i-shield"/></svg>Indian Trademark Registry data</li>
+      <li><svg aria-hidden="true"><use href="#i-wa"/></svg>Report on WhatsApp</li>
+      <li><svg aria-hidden="true"><use href="#i-clock"/></svg>Expert reply in 2 hours</li>
+    </ul>
   </div>
 </section>
 
-<!-- Free-report popup: opened by Search for visitors who aren't signed in -->
-<div class="modal" id="tm-modal" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
-    <button type="button" class="x" id="modal-x" aria-label="Close">&times;</button>
-    <!-- Heading + art: left column on desktop, compact block above the form on phones -->
-    <div class="m-copy">
-      <h2 tabindex="-1" id="m-title" class="m-h">Your free report is <mark>almost ready!</mark></h2>
-      <p class="m-lede">Where should we send your trademark search report?</p>
-      <img class="m-art" src="/trademark-search/img/tm-ready-400.webp" srcset="/trademark-search/img/tm-ready-400.webp 400w, /trademark-search/img/tm-ready-700.webp 700w" sizes="(min-width:960px) 400px, 170px" width="400" height="252" alt="" loading="lazy" decoding="async">
+<!-- ================= RESULTS (checking → verdict) ================= -->
+<section class="results" id="results" aria-live="polite" hidden>
+  <div class="wrap"><button class="back" id="back" type="button">← Check another name</button></div>
+
+  <!-- Checking -->
+  <div class="wrap" id="scan-v">
+    <div class="scan">
+      <div class="scan-name"><span id="scan-q" data-noi18n></span><i class="laser"></i></div>
+      <div class="scan-bar"><i></i></div>
+      <ul id="scan-steps">
+        <li><span></span>Searching the Indian Trademark Registry</li>
+        <li><span></span>Matching similar sounds and spellings</li>
+        <li><span></span>Scoring conflict risk in every class</li>
+      </ul>
     </div>
-    <div class="card">
-      <!-- Single page: brand (prefilled from the search, editable in place) + category + state + WhatsApp + name -->
-      <div id="v2">
-        <div class="brandbox" id="brandbox">
-          <span class="ck" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span class="bx">
-            <label for="f-brand">Your brand name:</label>
-            <strong id="s2-brand"></strong>
-            <input class="bb-inp" id="f-brand" name="brand" type="text" maxlength="100" autocomplete="organization" autocapitalize="words" enterkeyhint="next" placeholder="eg. AURA, NOVA, ZENVIA" form="f2">
-          </span>
-          <button type="button" id="s2-edit" aria-label="Edit brand name">Edit</button>
+  </div>
+
+  <!-- Verdict -->
+  <div class="wrap" id="verdict-v" hidden>
+    <div class="verdict">
+      <article class="rs" id="rs">
+        <div class="stamp-box"><i class="stamp-ring"></i><div id="stamp"></div></div>
+        <div class="rs-body">
+          <h2 id="rs-head" tabindex="-1"></h2>
+          <p id="rs-body"></p>
+          <div class="meter" id="meter"></div>
+          <div class="chips" id="chips"></div>
+          <p class="rs-fine">A quick check of the closest registry matches. Your WhatsApp report has the full picture.</p>
         </div>
-        <div class="err" id="err2" role="alert"></div>
-        <form id="f2" novalidate>
-          <div class="field">
-            <label for="f-cat">Business type <small>(optional)</small></label>
-            <!-- Full list of business constitutions (static). CRM names are kept exact for the types the CRM has. -->
-            <select id="f-cat" name="constitution">
-                <option value="">Select business type</option>
-                <option>Not registered yet</option>
-                <option>Individual</option>
-                <option>Proprietorship</option>
-                <option>Partnership</option>
-                <option>LLP</option>
-                <option>Private Limited Company</option>
-                <option>OPC (One Person Company)</option>
-                <option>Public Limited Company</option>
-                <option>Section 8 Company</option>
-                <option>Nidhi Company</option>
-                <option>Farmer Producer Company</option>
-                <option>Trust</option>
-                <option>Society</option>
-                <option>Co-operative Society</option>
-                <option>Hindu Undivided Family (HUF)</option>
-                <option>Association of Persons (AOP)</option>
-                <option>Body of Individuals (BOI)</option>
-                <option>Foreign Company</option>
-                <option>Government Department</option>
-                <option>Public Sector Undertaking</option>
-                <option>Local Authority</option>
-                <option>Statutory Body</option>
-                <option>Others</option>
-              </select>
-          </div>
-          <div class="field">
-            <label for="f-state">Your state <span class="req" aria-hidden="true">*</span></label>
-            <select id="f-state" name="state" required autocomplete="address-level1">
+      </article>
+
+      <div class="lead-card" id="lead-card">
+        <form class="lead" id="lead" novalidate>
+          <h3 id="lead-h">Get the full report on WhatsApp</h3>
+          <p id="lead-p"></p>
+          <label>Your name
+            <input id="f-name" name="name" maxlength="100" autocomplete="name" placeholder="Full name" required>
+          </label>
+          <span class="lbl">WhatsApp number
+            <span class="phone"><span>+91</span><input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" aria-label="WhatsApp number" required></span>
+          </span>
+          <div class="two">
+            <label>Your state
+              <select id="f-state" name="state" required autocomplete="address-level1">
                 <option value="" disabled selected>Select state</option>
                 <option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option><option>Bihar</option>
                 <option>Chhattisgarh</option><option>Goa</option><option>Gujarat</option><option>Haryana</option>
@@ -744,214 +633,195 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
                 <option>Dadra and Nagar Haveli and Daman and Diu</option><option>Delhi</option>
                 <option>Jammu and Kashmir</option><option>Ladakh</option><option>Lakshadweep</option><option>Puducherry</option>
               </select>
+            </label>
+            <label>Business type <small>(optional)</small>
+              <select id="f-cat" name="constitution">
+                <option value="">Select</option>
+                <option>Not registered yet</option><option>Individual</option><option>Proprietorship</option><option>Partnership</option>
+                <option>LLP</option><option>Private Limited Company</option><option>OPC (One Person Company)</option>
+                <option>Public Limited Company</option><option>Section 8 Company</option><option>Trust</option><option>Society</option>
+                <option>Hindu Undivided Family (HUF)</option><option>Others</option>
+              </select>
+            </label>
           </div>
-          <div class="field">
-            <label for="f-mobile">Your WhatsApp number <span class="req" aria-hidden="true">*</span></label>
-            <div class="grp">
-              <span class="cc"><svg width="26" height="18" viewBox="0 0 26 18" aria-hidden="true"><rect width="26" height="6" fill="#ff9933" rx="1"/><rect y="6" width="26" height="6" fill="#fff"/><rect y="12" width="26" height="6" fill="#138808" rx="1"/><circle cx="13" cy="9" r="2.2" fill="none" stroke="#000080" stroke-width=".8"/></svg>+91</span>
-              <input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel-national" required placeholder="10-digit number" aria-describedby="err2">
-            </div>
-          </div>
-          <div class="field">
-            <label for="f-name">Your name <span class="req" aria-hidden="true">*</span></label>
-            <div class="grp">
-              <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.4-4 4.4-6 8-6s6.6 2 8 6"/></svg></span>
-              <input id="f-name" name="name" type="text" autocomplete="name" maxlength="100" required placeholder="Enter your name">
-            </div>
-          </div>
-          <div class="hp" aria-hidden="true">
-            <label for="f-hp">Company website</label>
-            <input id="f-hp" name="company_website" type="text" tabindex="-1" autocomplete="off">
-          </div>
-          <button class="btn btn-wa" type="submit" id="f2-btn">
-            <span class="wa"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><path fill="#25d366" d="M16 3C8.8 3 3 8.7 3 15.8c0 2.5.7 4.9 2 6.9L3 29l6.5-2c2 1.1 4.2 1.6 6.5 1.6 7.2 0 13-5.7 13-12.8S23.2 3 16 3z"/><path fill="#fff" d="M23.3 19.6c-.3.9-1.8 1.7-2.5 1.8-.6.1-1.5.1-2.4-.2-.5-.2-1.3-.4-2.2-.8-3.8-1.6-6.3-5.4-6.5-5.7-.2-.2-1.5-2-1.5-3.8s.9-2.7 1.3-3.1c.3-.4.7-.4 1-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.5 1.1 2.7.1.2.1.4 0 .6-.1.2-.2.4-.3.6l-.5.6c-.2.2-.4.4-.2.7.2.4 1 1.6 2.1 2.6 1.4 1.3 2.6 1.7 3 1.9.4.2.6.2.8-.1.2-.3.9-1.1 1.2-1.4.2-.4.5-.3.8-.2.3.1 2.1 1 2.5 1.2.4.2.6.3.7.4.1.2.1.9-.1 1.8z"/></svg></span>
-            <span class="t" id="f2-txt">Send My Free Report on WhatsApp</span>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
-          </button>
+          <button type="button" class="logo-add" id="logo-add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>Add your logo too <small>(optional)</small></button>
+          <div class="logo-chip" id="logo-chip" hidden><img id="logo-img" alt=""><span id="logo-name" data-noi18n></span><button type="button" id="logo-x" aria-label="Remove logo">&times;</button></div>
+          <input type="file" id="logo-file" accept="image/png,image/jpeg" hidden>
+          <div class="hp" aria-hidden="true"><label>Company website<input name="company_website" tabindex="-1" autocomplete="off"></label></div>
+          <button class="cta" id="lead-btn" type="submit"><span id="lead-txt">Send me the report</span></button>
+          <p class="err" id="err2" role="alert" hidden></p>
+          <p class="fine">Only your report. No spam, no surprise calls.</p>
         </form>
-        <p class="safe"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="#22c55e"/><path d="M8 12l3 3 5-5.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Your details are kept private. No spam.</p>
+
+        <div class="sent" id="sent" hidden>
+          <div class="sent-ok" id="sent-ok" aria-hidden="true">✓</div>
+          <h3 id="sent-h" tabindex="-1">Your report is on its way</h3>
+          <p id="sent-p"></p>
+          <div class="score" id="score" hidden>
+            <div class="ring" id="ring"><span id="ring-pct"></span></div>
+            <div><p class="k">Probability of registration</p><p class="v" id="score-v"></p><p class="why" id="score-why" hidden></p></div>
+          </div>
+          <a class="cta" id="sent-report" href="#" hidden>View full report →</a>
+          <a class="cta wa" href="https://wa.me/919539995533" target="_blank" rel="noopener">Chat with an expert now</a>
+          <p class="alt-note" id="sent-alt" hidden>Open the report link we sent you on WhatsApp to see every match.</p>
+        </div>
       </div>
 
-      <!-- Done -->
-      <div id="v4" class="done" hidden>
-        <div class="tick" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#16a34a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <h2 tabindex="-1" id="done-title">Your report is ready<span id="done-name"></span>!</h2>
-        <p style="color:var(--muted)" id="done-msg"></p>
-        <a class="btn" id="done-report" href="#" hidden>See your report →</a>
-        <ol>
-          <li>See the matching marks for <b id="done-brand" style="color:var(--ink)"></b> in your report — the link is on WhatsApp too.</li>
-          <li>A trademark expert explains the result and the right class for you.</li>
-          <li>If the name looks clear, file early and start using ™.</li>
-        </ol>
-        <a class="done-alt" href="/trademark-registration">See trademark registration →</a>
+      <div class="ledger" id="ledger">
+        <p class="ledger-t">Closest marks in the registry</p>
+        <div id="rows"></div>
+        <p class="more" id="more" hidden></p>
       </div>
     </div>
-  </div>
-</div>
-
-<!-- ================= HOW IT WORKS ================= -->
-<section class="sec sec-soft" id="how-it-works" aria-labelledby="how-title">
-  <div class="wrap how-grid">
-    <div class="how-copy">
-      <p class="eyebrow">How it works</p>
-      <h2 id="how-title">From search to registration</h2>
-      <p class="intro">A simple, guided process to help you make informed decisions about your brand. Find out if you can register your name <b>before</b> you spend money on it. No sign-up, no payment.</p>
-      <ol class="steps steps-v">
-        <li><h3>Search</h3><p>Check your brand name or logo. Pick a class if you know it, or search all classes.</p></li>
-        <li><h3>Analyse</h3><p>Your report arrives on WhatsApp with your approval score, matching marks, classes and their status.</p></li>
-        <li><h3>Consult</h3><p>Discuss your findings and next steps with a trademark expert.</p></li>
-        <li><h3>Register</h3><p>Get guided assistance with the filing process once the name looks clear.</p></li>
-      </ol>
-      <a class="how-cta" href="#q">Check my brand name — free <span aria-hidden="true">→</span></a>
-    </div>
-
-    <figure class="gauge-card" aria-labelledby="gauge-cap">
-      <div class="gc-top">
-        <span class="gc-tag">Sample report</span>
-        <span class="gc-brand">Your brand · Class 30</span>
-      </div>
-      <svg class="gauge" viewBox="0 0 240 132" role="img" aria-label="Gauge showing an 82% probability of registration, in the Good to apply zone">
-        <g fill="none" stroke-width="16">
-          <path d="M28 120 A92 92 0 0 1 212 120" stroke="#eef2f7"/>
-          <path d="M28 120 A92 92 0 0 1 212 120" pathLength="100" stroke="#ef4444" stroke-dasharray="49 101"/>
-          <path d="M28 120 A92 92 0 0 1 212 120" pathLength="100" stroke="#f59e0b" stroke-dasharray="0 50.5 24 101"/>
-          <path d="M28 120 A92 92 0 0 1 212 120" pathLength="100" stroke="#16a34a" stroke-dasharray="0 75.5 24.5 101"/>
-        </g>
-        <g stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><line x1="58.0" y1="120.0" x2="48.0" y2="120.0"/><line x1="57.2" y1="99.6" x2="51.5" y2="97.8"/><line x1="66.6" y1="81.2" x2="61.8" y2="77.7"/><line x1="81.2" y1="66.6" x2="77.7" y2="61.8"/><line x1="99.6" y1="57.2" x2="97.8" y2="51.5"/><line x1="120.0" y1="58.0" x2="120.0" y2="48.0"/><line x1="140.4" y1="57.2" x2="142.2" y2="51.5"/><line x1="158.8" y1="66.6" x2="162.3" y2="61.8"/><line x1="173.4" y1="81.2" x2="178.2" y2="77.7"/><line x1="182.8" y1="99.6" x2="188.5" y2="97.8"/><line x1="182.0" y1="120.0" x2="192.0" y2="120.0"/></g>
-        <g class="g-needle" id="g-needle"><path d="M120 115 L52 120 L120 125 Z" fill="#0f172a"/></g>
-        <circle cx="120" cy="120" r="10" fill="#0f172a"/><circle cx="120" cy="120" r="4" fill="#fcc419"/>
-      </svg>
-      <div class="gc-score">
-        <p class="gc-pct">82<span>%</span></p>
-        <p class="gc-k">Probability of registration</p>
-        <span class="gc-verdict">✓ Good to apply</span>
-      </div>
-      <ul class="gc-legend" aria-label="Score zones">
-        <li><i style="background:#ef4444"></i>Below 50<br><b>Not advisable</b></li>
-        <li><i style="background:#f59e0b"></i>50 – 74<br><b>Apply with changes</b></li>
-        <li><i style="background:#16a34a"></i>75 and up<br><b>Good to apply</b></li>
-      </ul>
-      <ul class="gc-checks">
-        <li><span class="ok">✓</span>Identical marks<b>None found</b></li>
-        <li><span class="mid">!</span>Similar-sounding names<b>2 to review</b></li>
-        <li><span class="ok">✓</span>Conflicts in your class<b>Low risk</b></li>
-      </ul>
-      <figcaption id="gauge-cap">Every report scores your name from 0 to 100, so you know at a glance whether to file, tweak or rethink.</figcaption>
-    </figure>
   </div>
 </section>
 
-<!-- ================= WHAT THE REPORT COVERS ================= -->
-<section class="sec" id="report" aria-labelledby="report-title">
+<!-- ================= WHY ================= -->
+<section class="sheet" aria-labelledby="pain-title">
   <div class="wrap">
-    <p class="eyebrow">Your free report</p>
-    <h2 id="report-title">Know before you apply</h2>
-    <p class="intro">Understand the search findings before moving ahead. Your report helps you review matching marks, relevant classes and potential issues that may need expert attention — before you spend on branding or filing.</p>
-    <ul class="covers">
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><div><h3>Identical marks</h3><p>Exact matches of your brand name already filed or registered in India.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg></span><div><h3>Similar-sounding names</h3><p>Phonetic matches and spelling variants that the Registry treats as confusingly similar.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div><h3>Right trademark class</h3><p>Which of the 45 Nice classes fits your goods or services, and conflicts within it.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg></span><div><h3>Status of conflicting marks</h3><p>Whether a clashing mark is registered, objected, opposed, abandoned or expired.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/></svg></span><div><h3>Availability outlook</h3><p>A plain-language view of how likely the name is to go through, and the main risks.</p></div></li>
-      <li><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><div><h3>Expert next steps</h3><p>What to change if the name is risky, or how to file quickly if it looks clear.</p></div></li>
-    </ul>
-  </div>
-</section>
-
-<!-- ================= WHY SEARCH FIRST ================= -->
-<section class="sec sec-soft" aria-labelledby="why-title">
-  <div class="wrap two">
-    <div class="prose">
-      <p class="eyebrow">Why search first</p>
-      <h2 id="why-title">Check trademark availability before you build your brand</h2>
-      <p>In India, trademark rights generally go to whoever files first. If someone already holds a similar mark, your application can be objected or opposed, and you may have to rebrand after spending on logos, packaging and marketing.</p>
-      <p>A trademark search takes minutes and tells you whether your brand name is likely to be available, which class to file in, and what to watch out for.</p>
+    <h2 id="pain-title">What a taken name costs you</h2>
+    <p class="lede">Most founders find out after the money is spent. These are the three moments it hurts.</p>
+    <div class="snap">
+      <article class="pain reveal">
+        <div class="art">
+          <svg viewBox="0 0 240 150" aria-hidden="true">
+            <ellipse cx="118" cy="138" rx="78" ry="7" fill="#13121a" opacity=".08"/>
+            <g transform="rotate(-4 100 74)">
+              <rect x="52" y="14" width="104" height="122" rx="10" fill="#fff" stroke="#13121a" stroke-width="2.5"/>
+              <rect x="52" y="14" width="104" height="22" rx="10" fill="#13121a"/><rect x="52" y="28" width="104" height="8" fill="#13121a"/>
+              <text x="104" y="30" text-anchor="middle" font-size="10" font-weight="800" fill="#e7be57" font-family="DM Sans, sans-serif" letter-spacing="1.5">TM-A FORM</text>
+              <rect x="66" y="48" width="56" height="6" rx="3" fill="#13121a"/>
+              <rect x="66" y="62" width="76" height="5" rx="2.5" fill="#d8d5df"/><rect x="66" y="73" width="66" height="5" rx="2.5" fill="#d8d5df"/><rect x="66" y="84" width="72" height="5" rx="2.5" fill="#d8d5df"/>
+              <rect x="66" y="104" width="30" height="20" rx="4" fill="#f6f3ec" stroke="#cfcabb"/><text x="81" y="118" text-anchor="middle" font-size="11" font-weight="800" fill="#13121a" font-family="Bricolage Grotesque, sans-serif">™</text>
+            </g>
+            <g transform="rotate(-14 150 92)">
+              <rect x="104" y="76" width="104" height="34" rx="7" fill="#fff" fill-opacity=".85" stroke="#eb6b5e" stroke-width="4"/>
+              <rect x="110" y="82" width="92" height="22" rx="4" fill="none" stroke="#eb6b5e" stroke-width="1.5"/>
+              <text x="156" y="99" text-anchor="middle" font-size="17" font-weight="800" fill="#eb6b5e" font-family="Bricolage Grotesque, sans-serif" letter-spacing="1.5">OBJECTED</text>
+            </g>
+            <g>
+              <circle cx="196" cy="34" r="17" fill="#e7be57" stroke="#13121a" stroke-width="2.5"/>
+              <text x="196" y="41" text-anchor="middle" font-size="19" font-weight="800" fill="#13121a" font-family="Bricolage Grotesque, sans-serif">₹</text>
+              <path d="M172 52l-10 10M178 58l-6 9M166 46l-10 4" stroke="#13121a" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+        <h3>After you’ve paid</h3>
+        <p>A name too close to an existing mark can be objected. The filing fee is already gone.</p>
+      </article>
+      <article class="pain reveal">
+        <div class="art">
+          <svg viewBox="0 0 240 150" aria-hidden="true">
+            <ellipse cx="120" cy="138" rx="82" ry="7" fill="#13121a" opacity=".08"/>
+            <rect x="40" y="40" width="150" height="92" rx="10" fill="#fff" stroke="#13121a" stroke-width="2.5"/>
+            <path d="M42 44l73 50 73-50" fill="none" stroke="#13121a" stroke-width="2.5" stroke-linejoin="round"/>
+            <rect x="62" y="16" width="106" height="60" rx="6" fill="#f6f3ec" stroke="#13121a" stroke-width="2.5"/>
+            <text x="115" y="34" text-anchor="middle" font-size="9.5" font-weight="800" fill="#13121a" font-family="DM Sans, sans-serif" letter-spacing="1.4">LEGAL NOTICE</text>
+            <rect x="76" y="42" width="78" height="4.5" rx="2.2" fill="#cfcabb"/><rect x="76" y="52" width="62" height="4.5" rx="2.2" fill="#cfcabb"/>
+            <path d="M42 130l55-38M188 130l-55-38" stroke="#13121a" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="115" cy="96" r="17" fill="#eb6b5e" stroke="#13121a" stroke-width="2.5"/>
+            <path d="M115 87v10M115 103v.5" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+            <g transform="translate(196 36) rotate(30)"><rect x="-22" y="-8" width="30" height="16" rx="3" fill="#e7be57" stroke="#13121a" stroke-width="2.2"/><rect x="2" y="-3" width="30" height="6" rx="3" fill="#13121a"/></g>
+            <path d="M200 74h22" stroke="#13121a" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h3>After you’ve launched</h3>
+        <p>An older brand can send a legal notice once you have customers and reviews.</p>
+      </article>
+      <article class="pain reveal">
+        <div class="art">
+          <svg viewBox="0 0 240 150" aria-hidden="true">
+            <ellipse cx="120" cy="138" rx="90" ry="7" fill="#13121a" opacity=".08"/>
+            <path d="M26 132V56l34-20h120l34 20v76" fill="#fff" stroke="#13121a" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M26 56h188" stroke="#13121a" stroke-width="2.5"/>
+            <path d="M26 56l17 14 17-14 17 14 17-14 17 14 17-14 17 14 17-14 17 14 17-14 17 14 17-14" fill="#e7be57" stroke="#13121a" stroke-width="2" stroke-linejoin="round"/>
+            <rect x="60" y="14" width="120" height="30" rx="6" fill="#13121a"/>
+            <text x="120" y="35" text-anchor="middle" font-size="17" font-weight="800" fill="#fff" font-family="Bricolage Grotesque, sans-serif" letter-spacing=".5">YOUR BRAND</text>
+            <path d="M66 18l108 22" stroke="#eb6b5e" stroke-width="5" stroke-linecap="round"/>
+            <rect x="44" y="86" width="40" height="46" rx="4" fill="#f6f3ec" stroke="#13121a" stroke-width="2.2"/>
+            <rect x="100" y="80" width="46" height="34" rx="4" fill="#dbeafe" fill-opacity=".5" stroke="#13121a" stroke-width="2.2"/>
+            <g transform="rotate(-8 180 104)"><rect x="160" y="88" width="40" height="40" rx="4" fill="#e7be57" stroke="#13121a" stroke-width="2.2"/><path d="M160 100h40" stroke="#13121a" stroke-width="2"/><text x="180" y="120" text-anchor="middle" font-size="9" font-weight="800" fill="#13121a" font-family="DM Sans, sans-serif">BRAND</text></g>
+            <g transform="rotate(10 120 126)"><rect x="92" y="116" width="58" height="18" rx="9" fill="#eb6b5e"/><text x="121" y="129" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff" font-family="DM Sans, sans-serif" letter-spacing="1">REBRAND</text></g>
+          </svg>
+        </div>
+        <h3>After you’ve printed</h3>
+        <p>Packaging, signage, website, handles. A forced rename means redoing all of it.</p>
+      </article>
     </div>
-    <ul class="ticks">
-      <li><b>Avoid rejection:</b> spot identical or similar marks before you file.</li>
-      <li><b>Save money:</b> don't pay for branding on a name you can't protect.</li>
-      <li><b>Choose the right class:</b> protect the goods or services you actually sell.</li>
-      <li><b>File with confidence:</b> once filed, use the ™ symbol with your brand.</li>
-    </ul>
   </div>
 </section>
 
-<!-- ================= CTA ================= -->
-<section class="sec" aria-labelledby="cta-title">
+<!-- ================= STEPS ================= -->
+<section class="steps" aria-labelledby="steps-title">
   <div class="wrap">
-    <div class="cta-band">
-      <div>
-        <h2 id="cta-title">Secure your brand journey today.</h2>
-        <p>Start with a free search. Take the next step with informed guidance — trademark filing by Bizpole experts at ₹3,000 incl. GST + Govt. fee, with your TM application number in 24–48 hours.</p>
-      </div>
-      <div>
-        <a class="btn" href="#check" data-top>Search your brand free</a>
-        <a class="ghost" href="/trademark-registration">Trademark registration details →</a>
-      </div>
+    <h2 id="steps-title">From name to answer in three steps</h2>
+    <div class="tl-box">
+    <span class="tl-track" aria-hidden="true"><i class="tl-fill" id="tl-fill"></i></span>
+    <ol class="tl" id="tl">
+      <li><span class="node"><svg aria-hidden="true"><use href="#i-type"/></svg></span><div><h3>Type your brand name</h3><p>No sign-up, no payment. We search the registry as you submit.</p></div></li>
+      <li><span class="node"><svg aria-hidden="true"><use href="#i-gauge"/></svg></span><div><h3>See your risk straight away</h3><p>A clear verdict, the match count and the closest marks.</p></div></li>
+      <li><span class="node"><svg aria-hidden="true"><use href="#i-wa"/></svg></span><div><h3>Get the full report on WhatsApp</h3><p>An expert reviews it and tells you what to do next.</p></div></li>
+    </ol>
     </div>
+    <button class="cta" type="button" data-cta>Check my name</button>
+  </div>
+</section>
+
+<!-- ================= PROOF ================= -->
+<section class="proof" aria-labelledby="proof-title">
+  <svg class="rosette r2" aria-hidden="true"><use href="#rosette"/></svg>
+  <div class="wrap">
+    <h2 id="proof-title">Trusted by founders across India</h2>
+    <div class="stats">
+      <div><b><span class="count" data-to="25000">0</span>+</b><span>businesses served</span></div>
+      <div><b><span class="count" data-to="8">0</span>+</b><span>in-house lawyers</span></div>
+      <div><b><span class="count" data-to="12">0</span>+</b><span>offices across India</span></div>
+      <div><b>2019</b><span>in business since</span></div>
+    </div>
+    <!-- Real reviews from admin Settings › Customer Reviews (GET /api/customer-reviews/public); trademark clients first -->
+    <div class="snap t" id="reviews" hidden></div>
   </div>
 </section>
 
 <!-- ================= FAQ ================= -->
-<section class="sec sec-soft" id="faq" aria-labelledby="faq-title">
+<section class="faqs" aria-labelledby="faq-title">
+  <div class="wrap narrow">
+    <h2 id="faq-title">Quick answers</h2>
+    <div class="faq"><button type="button" aria-expanded="false">Is it really free?<i aria-hidden="true"></i></button><div class="faq-a"><p>Yes. The search and your WhatsApp report are free. You only pay if you decide to register.</p></div></div>
+    <div class="faq"><button type="button" aria-expanded="false">Why do you need my WhatsApp number?<i aria-hidden="true"></i></button><div class="faq-a"><p>Only to send your report and answer your questions. No spam, and we don’t share it.</p></div></div>
+    <div class="faq"><button type="button" aria-expanded="false">How fast will I hear back?<i aria-hidden="true"></i></button><div class="faq-a"><p>The report link reaches WhatsApp in about a minute. A trademark expert follows up within 2 working hours.</p></div></div>
+    <div class="faq"><button type="button" aria-expanded="false">Can Bizpole register the trademark for me?<i aria-hidden="true"></i></button><div class="faq-a"><p>Yes. Bizpole experts can file your trademark application for ₹3,000 incl. GST + Govt. fee, and you get your TM application number in 24–48 hours.</p></div></div>
+    <div class="faq"><button type="button" aria-expanded="false">Is this legal advice?<i aria-hidden="true"></i></button><div class="faq-a"><p>Results come from the Indian Trademark Registry and are for reference. The report is expert guidance, not a legal opinion.</p></div></div>
+  </div>
+</section>
+
+<!-- ================= FINAL CTA ================= -->
+<section class="final" aria-labelledby="final-title">
+  <div class="glow g1" aria-hidden="true"></div>
   <div class="wrap">
-    <div class="center"><p class="eyebrow">FAQs</p><h2 id="faq-title" style="margin-bottom:28px">Frequently asked questions</h2></div>
-    <div class="faq">
-      <details><summary>Is the trademark search free?</summary><p>Yes. The trademark search and the report are 100% free. No payment or card details are needed.</p></details>
-      <details><summary>Does an available search result guarantee registration?</summary><p>No. A preliminary search is not a guarantee of registration. The result needs to be assessed in context, and the final decision rests with the Trade Marks Registry after examination.</p></details>
-      <details><summary>Can I search a logo as well as a brand name?</summary><p>Yes. Choose the Logo tab and upload your logo as a PNG or JPG (up to 2 MB). You can also add your logo to a brand-name search to check both together.</p></details>
-      <details><summary>What happens after I complete a search?</summary><p>Your report link is sent to the WhatsApp number you enter, usually within a minute. It shows your approval score, matching marks and their status, and a trademark expert can walk you through the findings and next steps.</p></details>
-      <details><summary>Which trademark class should I choose?</summary><p>India follows the Nice Classification with 45 classes: 1–34 for goods and 35–45 for services. Not sure which one? Search all classes, and our trademark expert will help you pick the right class for your business.</p></details>
-      <details><summary>Can Bizpole help with trademark registration?</summary><p>Yes. If your name looks available, Bizpole experts can file your trademark application for ₹3,000 incl. GST + Govt. fee, and you get your TM application number in 24–48 hours. File early, because rights in India generally go to whoever files first, and you can use the ™ symbol once it is filed.</p></details>
-    </div>
+    <h2 id="final-title">Check the name before you commit to it</h2>
+    <p>Free, about 10 seconds, no sign-up.</p>
+    <button class="cta" type="button" data-cta>Check my name</button>
   </div>
 </section>
 </main>
 
-<footer class="site-footer">
+<footer class="ftr">
   <div class="wrap">
-    <div class="fgrid">
-      <div class="fbrand">
-        <img src="/trademark-registration/img/logo-one-white.webp" alt="Bizpole One" width="86" height="48" loading="lazy" decoding="async" style="margin-bottom:12px">
-        <p>Start. Run. Grow. Company registration, GST, trademark and compliance for Indian businesses — handled online by experts.</p>
-      </div>
-      <nav aria-label="Services">
-        <h2>Services</h2>
-        <ul>
-          <li><a href="/trademark-registration">Trademark Registration</a></li>
-          <li><a href="/trademark-search">Free Trademark Search</a></li>
-          <li><a href="/startbusiness">Company Registration</a></li>
-          <li><a href="/services">All Services</a></li>
-        </ul>
-      </nav>
-      <nav aria-label="Company">
-        <h2>Company</h2>
-        <ul>
-          <li><a href="/bizpoleone">Bizpole One</a></li>
-          <li><a href="/partners">Partners</a></li>
-          <li><a href="/contact">Contact Us</a></li>
-        </ul>
-      </nav>
-      <nav aria-label="Legal">
-        <h2>Legal</h2>
-        <ul>
-          <li><a href="/privacy-policy">Privacy Policy</a></li>
-          <li><a href="/terms-and-conditions">Terms &amp; Conditions</a></li>
-          <li><a href="/cancellation-refund-policy">Refund Policy</a></li>
-        </ul>
-      </nav>
-    </div>
-    <p class="legal">© <span id="yr">2026</span> Bizpole. All rights reserved. Bizpole is a private business-services provider and is not affiliated with the Government of India or the Trade Marks Registry. The free search is preliminary and not legal advice; registration is subject to Registry examination.</p>
+    <img class="logo" src="/trademark-search/img/bizpole-white.webp" alt="Bizpole" width="87" height="24" loading="lazy" decoding="async">
+    <p>Palakkad (HQ), Bangalore, Hyderabad, Coimbatore, Noida, Pune, Dubai</p>
+    <p><a href="mailto:info@bizpole.in">info@bizpole.in</a> · <a href="tel:+919539995533">+91 95399 95533</a></p>
+    <nav aria-label="Legal"><a href="/privacy-policy">Privacy Policy</a><a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/cancellation-refund-policy">Refund Policy</a></nav>
+    <small>© <span id="yr">2026</span> Bizpole Business Acumen Private Limited. Bizpole is a private business-services provider and is not affiliated with the Government of India or the Trade Marks Registry. Search results are for reference only and are not legal advice.</small>
   </div>
 </footer>
 
-<div class="mbar" id="mbar" aria-hidden="true">
-  <a class="btn" href="#check" data-top tabindex="-1">Search your brand free →</a>
-</div>
+<div class="sticky" id="sticky" aria-hidden="true"><button class="cta" type="button" data-cta tabindex="-1">Check my brand name, free</button></div>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var REDUCED = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---- Language (?lang=…): translate the page first, then t() for strings built below ----
   var I18N = window.TMI18N && window.TM_I18N_DICT ? window.TMI18N : null;
@@ -961,80 +831,52 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
     if (I18N) return I18N.t(s, v);
     return v ? s.replace(/\{(\w+)\}/g, function (m, k) { return k in v ? v[k] : m; }) : s;
   }
-  var tr = t; // for blocks where a local variable is named t
   // Server messages the page may show — listed so the translate script picks them up.
   var I18N_EXTRA = [
     "Please enter your name", "Please enter a valid 10-digit mobile number", "Please select your state",
     "Too many requests — please wait a few minutes and try again", "Trademark search is not available right now",
-    "Enter a brand name (2–100 characters)", "Enter a search term (2–100 characters)", "Upload your logo as a PNG or JPG image",
-    "Classes must be between 1 and 45"
+    "Too many searches — please wait a minute and try again", "Could not search trademarks right now",
+    "Enter a brand name (2–100 characters)", "Enter a search term (2–100 characters)", "Upload your logo as a PNG or JPG image"
   ];
-
-  document.getElementById("yr").textContent = new Date().getFullYear();
+  $("yr").textContent = new Date().getFullYear();
 
   // ---- "Brand names checked" counter: starts at 200 on 20 Nov 2026 (IST) and climbs
   // 10-20 a day (fixed per date, spread across the day). Never shows a round number.
-  (function () {
-    var el = $("tm-count"); if (!el) return;
-    var DAY = 864e5, start = Date.UTC(2026, 10, 20) - 19800000; // midnight IST
-    var t = Date.now() - start, days = Math.max(0, Math.floor(t / DAY)), frac = t > 0 ? (t % DAY) / DAY : 0;
+  var countTo = (function () {
+    var DAY = 864e5, start = Date.UTC(2026, 10, 20) - 19800000;
+    var el = Date.now() - start, days = Math.max(0, Math.floor(el / DAY)), frac = el > 0 ? (el % DAY) / DAY : 0;
     var inc = function (i) { return 10 + ((Math.imul(i + 7, 2654435761) >>> 0) % 11); };
     var v = 200;
     for (var i = 0; i < days; i++) v += inc(i);
     v += Math.floor(inc(days) * frac);
     if (v % 10 === 0) v += 1;
-    el.textContent = v.toLocaleString("en-IN");
+    return v;
   })();
-
-  // ---- Sample score gauge: swing the needle in when the card scrolls into view ----
-  var gCard = document.querySelector(".gauge-card");
-  if (gCard) {
-    if ("IntersectionObserver" in window) {
-      var gObs = new IntersectionObserver(function (en) {
-        if (en[0].isIntersecting) { gCard.classList.add("on"); gObs.disconnect(); }
-      }, { threshold: 0.4 });
-      gObs.observe(gCard);
-    } else gCard.classList.add("on");
+  function countUp(el, to, ms) {
+    if (REDUCED) { el.textContent = to.toLocaleString("en-IN"); return; }
+    var t0 = performance.now();
+    (function step(now) {
+      var k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(to * e).toLocaleString("en-IN");
+      if (k < 1) requestAnimationFrame(step);
+    })(t0);
   }
-
-  // ---- Site navbar: signed-in state + mobile menu ----
-  // (not named signedIn — that var would overwrite the signedIn() function below
-  //  and throw "signedIn is not a function", killing the search + popup script)
-  var navSignedIn = false;
-  try { navSignedIn = !!localStorage.getItem("token"); } catch (e) {}
-  if (navSignedIn) {
-    document.querySelectorAll('[data-auth="out"]').forEach(function (el) { el.hidden = true; });
-    document.querySelectorAll('[data-auth="in"]').forEach(function (el) { el.hidden = false; });
-  }
-  var navToggle = $("navToggle"), navMobile = $("navMobile"), navIcon = $("navToggleIcon");
-  navToggle.addEventListener("click", function () {
-    var open = navMobile.hidden;
-    navMobile.hidden = !open;
-    navToggle.setAttribute("aria-expanded", String(open));
-    navToggle.setAttribute("aria-label", open ? t("Close menu") : t("Open menu"));
-    navIcon.setAttribute("d", open ? "M6 6l12 12M18 6L6 18" : "M3 6h18M3 12h18M3 18h18");
-  });
+  setTimeout(function () { countUp($("tm-count"), countTo, 1800); }, 400);
 
   // ---- Ad attribution (shared key with /trademark-registration) ----
-  // utm_* + click ids, plus the Meta ad dynamic parameters (see TRACKING note at
-  // the top of this file) — they land on the lead's Campaign / Ad set / Ad fields.
   var keys = ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","utm_id","fbclid","gclid",
               "campaign_id","campaign_name","adset_id","adset_name","ad_id","ad_name","placement","site_source"];
   var qs = new URLSearchParams(location.search), attr = {};
   try { attr = JSON.parse(sessionStorage.getItem("tm_attr") || "{}"); } catch (e) {}
   keys.forEach(function (k) { if (qs.get(k)) attr[k] = qs.get(k); });
-  // Meta-ads page: every visitor here came from a Facebook/Instagram ad, so tag the
-  // lead as Meta even when the ad link has no fbclid/utm_source. Landing is re-stamped
-  // so the lead records this page, not an earlier one from the same tab.
+  // Every visitor here came from a Facebook/Instagram ad: tag the lead as Meta even
+  // without fbclid/utm_source. Landing is re-stamped so the lead records this page.
   if (!qs.get("utm_source")) attr.utm_source = "meta";
   if (!qs.get("utm_medium") && !attr.utm_medium) attr.utm_medium = "paid-social";
   attr.landing = location.href;
-  if (!attr.landing) attr.landing = location.href;
   if (!attr.referrer && document.referrer) attr.referrer = document.referrer;
   try { sessionStorage.setItem("tm_attr", JSON.stringify(attr)); } catch (e) {}
-  // Same first-touch record the React site uses (src/utils/leadAttribution.js,
-  // localStorage "leadAttribution", 30 days) — so a visitor who goes on via the
-  // navbar and signs up / searches / books there is still sourced to this Meta ad.
+  // Same first-touch record the React site uses (localStorage "leadAttribution", 30 days)
   try {
     var LA = "leadAttribution", prev = JSON.parse(localStorage.getItem(LA) || "null");
     if (!prev || Date.now() - prev.ts >= 30 * 864e5) {
@@ -1044,11 +886,8 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
     }
   } catch (e) {}
 
-  // ---- Tracking: GA4 (live bizpole.io only) + Meta Pixel (shared /lp/meta-pixel.js,
-  // loaded in <head>: ID from VITE_META_PIXEL_ID, live site only, ?pixel_test=1 to try it elsewhere).
-  // Every event carries the ad it came from, so GA reports and Meta Events Manager
-  // can be split by campaign / ad set / ad / placement.
-  var GA_ID = "G-PNZSLDSE7D";        // same GA4 property as the main site
+  // ---- Tracking: GA4 (live bizpole.io only) + Meta Pixel (shared /lp/meta-pixel.js) ----
+  var GA_ID = "G-PNZSLDSE7D";
   var LIVE = /(^|\.)bizpole\.io$/.test(location.hostname);
   var adCtx = {
     utm_source: attr.utm_source, utm_medium: attr.utm_medium, utm_campaign: attr.utm_campaign,
@@ -1066,8 +905,7 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
     gtag("js", new Date());
     gtag("config", GA_ID, { page_title: document.title, page_location: location.href });
   }
-  // track(gaEvent, params, metaEvent, metaIsStandard, eventId) — metaEvent goes to the
-  // pixel queue; meta-pixel.js sends Meta's standard names as standard events itself.
+  // track(gaEvent, params, metaEvent, metaIsStandard, eventId)
   var pixelQ = (window.bpPixelQ = window.bpPixelQ || []);
   function track(name, params, metaName, metaStd, eventId) {
     var p = Object.assign({}, adCtx, params || {});
@@ -1075,320 +913,427 @@ html[dir="rtl"] .hero-copy,html[dir="rtl"] .res{text-align:right}
     if (window.gtag && LIVE) gtag("event", name, p);
     if (metaName) pixelQ.push([metaName, Object.assign({ content_category: "Trademark" }, p), eventId]);
   }
-  // ViewContent (standard): the "visited the trademark search ad page" audience
   track("tm_landing_view", { referrer: document.referrer || "", content_name: "Free Trademark Search" }, "ViewContent", true);
 
-  // CTA / link clicks, labelled by the section they sit in
   document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("a[href]");
+    var a = e.target.closest && e.target.closest("a[href], button[data-cta]");
     if (!a) return;
-    var sec = a.closest("section[id], section[aria-labelledby], header, footer, .mbar, .modal");
+    var sec = a.closest("section[id], section[aria-labelledby], header, footer, .sticky");
     var where = !sec ? "page" : sec.id || sec.getAttribute("aria-labelledby") || sec.className.split(" ")[0] || sec.tagName.toLowerCase();
-    track("cta_click", { cta_text: (a.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60), cta_url: a.getAttribute("href"), cta_location: where });
+    track("cta_click", { cta_text: (a.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60), cta_url: a.getAttribute("href") || "#check", cta_location: where });
   }, true);
-  // FAQ opens
-  document.querySelectorAll(".faq details").forEach(function (d) {
-    d.addEventListener("toggle", function () { if (d.open) track("faq_open", { question: d.querySelector("summary").textContent.trim().slice(0, 100) }); });
-  });
-  // Scroll depth 25 / 50 / 75 / 100 %
   (function () {
     var marks = [25, 50, 75, 100], hit = {};
     function onScroll() {
-      var h = document.documentElement.scrollHeight - window.innerHeight;
-      var pct = h > 0 ? Math.round(window.scrollY / h * 100) : 100;
+      var h = document.documentElement.scrollHeight - innerHeight;
+      var pct = h > 0 ? Math.round(scrollY / h * 100) : 100;
       marks.forEach(function (m) { if (pct >= m && !hit[m]) { hit[m] = 1; track("scroll_depth", { percent: m }, m === 75 ? "TMScroll75" : null); } });
-      if (hit[100]) window.removeEventListener("scroll", onScroll);
+      if (hit[100]) removeEventListener("scroll", onScroll);
     }
-    window.addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("scroll", onScroll, { passive: true });
   })();
-  // Engaged visitor: still on the page after 30 s
   setTimeout(function () { track("engaged_30s", {}, "TMEngaged30s"); }, 30000);
 
   // ---- API ----
-  var isLocal = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   var ENV_API = "__VITE_API_BASE_URL__"; // replaced by vite with VITE_API_BASE_URL
-  var BASE = /^https?:\/\//.test(ENV_API) ? ENV_API : ""; // .env only — no hardcoded host
+  var BASE = /^https?:\/\//.test(ENV_API) ? ENV_API : "";
   if (!BASE) console.error("VITE_API_BASE_URL is not set in .env — API calls from this page will fail");
 
-  // ---- Views ----
-  // The search bar is on the page; the free-report steps (1 brand → 2 WhatsApp →
-  // done) live in a popup that Search opens for visitors not signed in.
-  // Single-page popup (#v2): brand box + category + state + WhatsApp + name in form #f2.
-  var card = $("check"), modal = $("tm-modal"), views = [null, $("v2"), null, $("v4")];
-  var lastFocus = null, timer = null;
-  function signedIn() { try { return !!localStorage.getItem("token"); } catch (x) { return false; } }
-  function openModal() {
-    if (!modal.hidden) return;
-    lastFocus = document.activeElement;
-    modal.hidden = false;
-    document.body.classList.add("modal-open");
-    requestAnimationFrame(function () { requestAnimationFrame(function () { modal.classList.add("open"); }); });
+  // ---- Hero: typewriter placeholder while the box is empty ----
+  var input = $("brand-input"), err0 = $("err0"), checkForm = $("check");
+  var NAMES = ["Zestora", "Petjoy", "Kaveri Foods", "Nimbus Labs", "Urban Roti"], typeT = null;
+  function typewriter() {
+    clearTimeout(typeT);
+    if (REDUCED || input.value) { input.placeholder = t("Your brand name"); return; }
+    var i = 0, n = 0, dir = 1;
+    (function tick() {
+      if (input.value) return;
+      var w = NAMES[i]; n += dir;
+      input.placeholder = w.slice(0, n) || " ";
+      if (dir === 1 && n === w.length) { dir = -1; typeT = setTimeout(tick, 1500); return; }
+      if (dir === -1 && n === 0) { dir = 1; i = (i + 1) % NAMES.length; }
+      typeT = setTimeout(tick, dir === 1 ? 95 : 45);
+    })();
   }
-  function closeModal() {
-    if (modal.hidden) return;
-    modal.classList.remove("open"); modal.hidden = true;
-    document.body.classList.remove("modal-open");
-    clearInterval(timer);
-    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  typeT = setTimeout(typewriter, 900);
+  input.addEventListener("input", function () { err0.hidden = true; if (input.value) { clearTimeout(typeT); input.placeholder = ""; } else typewriter(); });
+  try { if (qs.get("brand")) input.value = qs.get("brand").slice(0, 100); } catch (e) {}
+
+  // ---- WhatsApp mock: plays in a loop while on screen ----
+  (function () {
+    var wa = $("wa"); if (!wa || REDUCED || !("IntersectionObserver" in window)) return;
+    wa.classList.add("anim");
+    var timers = [], on = false;
+    function clear() { timers.forEach(clearTimeout); timers = []; }
+    function run() {
+      clear(); wa.className = "wa anim";
+      [[400, "s0"], [1900, "s1"], [3000, "s2"], [4800, "s3"], [5600, "s4"]].forEach(function (s) {
+        timers.push(setTimeout(function () { wa.classList.add(s[1]); }, s[0]));
+      });
+      timers.push(setTimeout(function () { if (on) run(); }, 9000));
+    }
+    new IntersectionObserver(function (en) {
+      var vis = en[0].isIntersecting;
+      if (vis && !on) { on = true; run(); } else if (!vis && on) { on = false; clear(); wa.className = "wa anim s1 s2 s3 s4"; }
+    }, { threshold: .25 }).observe(wa);
+  })();
+
+  // ---- States: idle (hero) → checking → verdict ----
+  var hero = $("hero"), results = $("results"), scanV = $("scan-v"), verdictV = $("verdict-v");
+  var current = { q: "", preview: null }, logo = null, state = "idle";
+  function setState(s) {
+    state = s;
+    hero.hidden = s !== "idle";
+    results.hidden = s === "idle";
+    scanV.hidden = s !== "checking";
+    verdictV.hidden = s !== "done";
+    window.scrollTo(0, 0);
+    stickyCheck();
   }
-  function show(n, focusId) {
-    views.forEach(function (v, i) { if (v) v.hidden = i !== n - 1; });
-    openModal();
-    modal.querySelector(".sheet").scrollTop = 0;
-    if (focusId) { var f = $(focusId); if (f) f.focus({ preventScroll: true }); }
-  }
-  // Popup abandoned (X / backdrop / Esc) — which step they gave up on
-  function abandon(how) {
-    if (modal.hidden) return;
-    var step = !$("v2").hidden ? 1 : 0;
-    closeModal();
-    if (step) track("tm_popup_close", { step: step, how: how }, "TMPopupClose");
-  }
-  $("modal-x").addEventListener("click", function () { abandon("x"); });
-  modal.addEventListener("click", function (e) { if (e.target === modal) abandon("backdrop"); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") abandon("esc"); });
-  function fail(box, input, text) {
-    box.textContent = text; box.classList.add("show");
-    if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
-    return false;
-  }
-  function clearOn(form, box) {
-    ["input", "change"].forEach(function (ev) {
-      form.addEventListener(ev, function (e) { e.target.removeAttribute("aria-invalid"); box.classList.remove("show"); });
+
+  function startCheck(raw, how) {
+    var q = String(raw || "").replace(/\s+/g, " ").trim();
+    if (q.length < 2) { err0.textContent = t("Type your brand name to check it."); err0.hidden = false; input.focus(); return; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    current = { q: q, preview: null };
+    track("trademark_search", { search_type: "WORD_MARK", how: how || "typed" }, "Search", true);
+    // checking view
+    $("scan-q").textContent = q;
+    var steps = $("scan-steps").children;
+    function mark(n) { for (var i = 0; i < steps.length; i++) { steps[i].className = i < n ? "done" : i === n ? "now" : ""; steps[i].firstChild.innerHTML = i < n ? "✓" : i === n ? '<em class="spin sm"></em>' : ""; } }
+    mark(0);
+    setState("checking");
+    var t1 = setTimeout(function () { mark(1); }, 850), t2 = setTimeout(function () { mark(2); }, 1700);
+    var minWait = new Promise(function (r) { setTimeout(r, REDUCED ? 600 : 2600); });
+    var url = BASE + "/api/trademark/search?type=WORD_MARK&limit=10&q=" + encodeURIComponent(q);
+    var fetchP = fetch(url).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .catch(function () { return { ok: false, status: 0, j: {} }; });
+    Promise.all([fetchP, minWait]).then(function (a) {
+      clearTimeout(t1); clearTimeout(t2); mark(3);
+      if (state !== "checking" || current.q !== q) return; // went back meanwhile
+      var res = a[0];
+      var data = res.ok && res.j && res.j.data ? res.j.data : null;
+      current.preview = data;
+      if (!data) track("tm_preview_error", { status: res.status });
+      showVerdict(q, data);
     });
   }
-  // Vertical-only scroll (scrollIntoView would also nudge the overflow-hidden hero sideways)
-  function toCard() { window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - 84) }); }
-  var data = {};
 
-  // ---- Search bar ----
-  var q = $("q"), err0 = $("err0"), sbox = $("sbox"), type = "WORD_MARK", logo = null;
-  var tabs = card.querySelectorAll(".tab"), drop = $("drop"), chip = $("chip"), addlogo = $("addlogo"), fileIn = $("logo");
-  var narrow = window.matchMedia("(max-width:639px)");
-  clearOn(card, err0);
-  if (signedIn()) $("hist").hidden = false;
-  paint();
-  function paint() {
-    var t = card.querySelector('.tab[data-type="' + type + '"]');
-    tabs.forEach(function (b) { b.setAttribute("aria-selected", b === t ? "true" : "false"); });
-    var isLogo = type === "IMAGE";
-    q.hidden = isLogo && true;
-    q.placeholder = (narrow.matches && t.dataset.phS) || t.dataset.ph || "";
-    q.inputMode = type === "APPLICATION_NUMBER" ? "numeric" : "text";
-    drop.hidden = !isLogo || !!logo;
-    chip.hidden = !logo || (type !== "IMAGE" && type !== "WORD_MARK");
-    addlogo.hidden = type !== "WORD_MARK" || !!logo;
-  }
-  tabs.forEach(function (b) {
-    b.addEventListener("click", function () { type = b.dataset.type; err0.classList.remove("show"); paint(); if (type !== "IMAGE") q.focus(); track("tm_search_type", { search_type: type }); });
+  checkForm.addEventListener("submit", function (e) { e.preventDefault(); startCheck(input.value, "typed"); });
+  document.querySelectorAll("[data-try]").forEach(function (b) {
+    b.addEventListener("click", function () { input.value = b.dataset.try; track("tm_try_chip", { name: b.dataset.try }); startCheck(b.dataset.try, "example"); });
   });
-  narrow.addEventListener && narrow.addEventListener("change", paint);
-  function pickLogo() { fileIn.click(); }
-  drop.addEventListener("click", pickLogo);
-  addlogo.addEventListener("click", pickLogo);
-  fileIn.addEventListener("change", function () {
-    var f = fileIn.files && fileIn.files[0];
-    if (!f) return;
-    if (!/^image\/(png|jpeg)$/.test(f.type)) { fileIn.value = ""; return fail(err0, null, t("Choose your logo as a PNG or JPG image.")); }
-    if (f.size > 2 * 1024 * 1024) { fileIn.value = ""; return fail(err0, null, t("Logo must be 2 MB or smaller.")); }
-    logo = { name: f.name, file: f };
-    $("chip-name").textContent = f.name;
-    $("chip-img").src = URL.createObjectURL(f);
-    paint();
+  $("back").addEventListener("click", function () {
+    setState("idle");
+    resetLead();
+    setTimeout(function () { input.focus({ preventScroll: true }); input.select(); }, 50);
+    track("tm_check_another", {});
   });
-  $("chip-x").addEventListener("click", function () { logo = null; fileIn.value = ""; paint(); });
-  if (qs.get("brand")) q.value = qs.get("brand").slice(0, 100);
-
-  card.addEventListener("submit", function (e) {
-    e.preventDefault();
-    var text = q.value.replace(/\s+/g, " ").trim(), cls = $("cls").value;
-    if (type === "IMAGE") { if (!logo) return fail(err0, null, t("Choose your logo image (PNG or JPG) to search.")); }
-    else if (text.length < 2) return fail(err0, q, t("Enter at least 2 characters to search."));
-    var kind = type === "WORD_MARK" && logo ? "COMPOSITE" : type;
-    track("trademark_search", { search_type: kind, trademark_class: cls || "all", signed_in: signedIn() }, "Search", true);
-    // Campaign page: every visitor (signed in or not) gets the free-report popup —
-    // no redirect to the dashboard search (the general /trademark-search does that).
-    data.search = { type: kind, q: type === "IMAGE" ? "" : text, cls: cls, file: (type === "IMAGE" || type === "WORD_MARK") && logo ? logo.file : null };
-    // The popup's brand name starts as what they searched (brand-name searches).
-    if (type === "WORD_MARK") setBrand(text);
-    else if (!brandIn.value.trim()) brandBox.classList.add("editing"); // logo search: type the name in the box
-    err2.classList.remove("show");
-    // Focus the heading (keeps the phone keyboard closed) unless the name is still needed.
-    show(2, !brandIn.value.trim() ? "f-brand" : "m-title");
-    track("tm_popup_open", { search_type: kind }, "TMPopupOpen");
-  });
-
-
-  // ---- Brand box: shows the searched name; Edit (or no name yet) turns it into an input ----
-  var brandBox = $("brandbox"), brandIn = $("f-brand"), brandTxt = $("s2-brand");
-  function setBrand(v) {
-    v = String(v || "").replace(/\s+/g, " ").trim();
-    brandIn.value = v; brandTxt.textContent = v;
-    brandBox.classList.toggle("editing", v.length < 2);
+  function goCheck() {
+    if (state !== "idle") setState("idle");
+    window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
+    setTimeout(function () { input.focus({ preventScroll: true }); }, REDUCED ? 0 : 600);
   }
-  function commitBrand() {
-    var v = brandIn.value.replace(/\s+/g, " ").trim();
-    if (v.length >= 2) { brandTxt.textContent = v; brandBox.classList.remove("editing"); }
-  }
-  $("s2-edit").addEventListener("click", function () { brandBox.classList.add("editing"); brandIn.focus(); brandIn.select(); track("tm_brand_edit", {}); });
-  brandIn.addEventListener("blur", commitBrand);
-  brandIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); commitBrand(); $("f-cat").focus(); } });
-  brandIn.addEventListener("input", function () { brandIn.removeAttribute("aria-invalid"); err2.classList.remove("show"); });
+  document.querySelectorAll("[data-cta]").forEach(function (b) { b.addEventListener("click", goCheck); });
 
-  // ---- Step 2: name + WhatsApp → run the search and send the report ----
-  // Same endpoint the old React search page used for signed-out visitors:
-  // POST /api/trademark/whatsapp-report (multipart). The server runs the search,
-  // saves it for the customer with this mobile (made if new), raises the Lead
-  // for a new customer and sends the report link on WhatsApp.
-  var f2 = $("f2"), err2 = $("err2"), mob = $("f-mobile"), btn2 = $("f2-btn"), txt2 = $("f2-txt");
-  clearOn(f2, err2);
-  // Keep digits, drop a +91 / 0 prefix (paste/autofill), cap at 10. No maxlength: it would cut "+91 98…" first.
+  // ---- Verdict from the preview (top 10 of the public search) ----
+  var DEAD = /abandon|refus|withdr|expir|remov|reject|lapsed|cancel/i;
+  function bucket(s) {
+    s = String(s || "");
+    if (DEAD.test(s)) return "ended";
+    if (/regist/i.test(s)) return "registered";
+    if (/object|oppos/i.test(s)) return "objected";
+    return "pending";
+  }
+  var BUCKET_LABEL = { registered: "Registered", objected: "Objected", pending: "Pending", ended: "Ended" };
+  function normName(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  var RISK = {
+    High:   { n: 5, color: "#EB6B5E", stamp: "CONFLICT FOUND", sub: "HIGH RISK",   head: "This name is likely to clash",  body: "Similar marks are already registered in your space. Filing it as it is could get an objection." },
+    Medium: { n: 3, color: "#D55020", stamp: "NEEDS REVIEW",   sub: "MEDIUM RISK", head: "Some close matches turned up", body: "It’s not a clear stop, but an expert should look at the close matches before you commit." },
+    Low:    { n: 1, color: "#2E9E6F", stamp: "LOOKS CLEAR",    sub: "LOW RISK",    head: "No close matches so far",      body: "Few similar marks found. Have an expert confirm before you file or print anything." }
+  };
+  function riskOf(q, items) {
+    var live = items.filter(function (it) { return bucket(it.status) !== "ended"; });
+    var exact = live.filter(function (it) { return normName(it.wordMark) === normName(q); });
+    var reg = live.filter(function (it) { return bucket(it.status) === "registered"; });
+    if (exact.length || reg.length >= 3) return "High";
+    if (live.length) return "Medium";
+    return "Low";
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function stampSvg(text, sub, color) {
+    text = esc(text); sub = esc(sub);
+    var fs = Math.min(40, Math.floor(250 / (text.length * 0.64)));
+    return '<svg class="stamp" viewBox="0 0 300 140" role="img" aria-label="' + text + '. ' + sub + '"><defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%">' +
+      '<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -5 3.6" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs>' +
+      '<g filter="url(#rough)"><rect x="6" y="6" width="288" height="128" rx="14" fill="none" stroke="' + color + '" stroke-width="7"/><rect x="16" y="16" width="268" height="108" rx="8" fill="none" stroke="' + color + '" stroke-width="2"/>' +
+      '<text x="150" y="76" text-anchor="middle" fill="' + color + '" font-size="' + fs + '" font-weight="800" letter-spacing=".5" font-family="Bricolage Grotesque, sans-serif">' + text + '</text>' +
+      '<text x="150" y="106" text-anchor="middle" fill="' + color + '" font-size="14" font-weight="700" letter-spacing="2.5" font-family="DM Sans, sans-serif">' + sub + '</text></g></svg>';
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function renderRows(items, unlocked) {
+    var rows = $("rows"); rows.textContent = "";
+    items.forEach(function (it, i) {
+      var r = el("div", "lrow" + (!unlocked && i >= 2 ? " blur" : ""));
+      if (!unlocked && i >= 2) r.setAttribute("aria-hidden", "true");
+      var lm = el("div", "lm"), lg = el("span", "lg");
+      if (it.image) { var im = new Image(); im.alt = ""; im.loading = "lazy"; im.src = it.image; im.onerror = function () { lg.textContent = (it.wordMark || "?").charAt(0).toUpperCase(); }; lg.appendChild(im); }
+      else lg.textContent = (it.wordMark || "?").charAt(0).toUpperCase();
+      var tx = el("div"); tx.appendChild(el("b", null, it.wordMark || t("(Logo mark)")));
+      tx.appendChild(el("small", null, it.proprietorName || (it.applicationNumber ? t("App. {n}", { n: it.applicationNumber }) : "")));
+      lm.appendChild(lg); lm.appendChild(tx);
+      var lr = el("div", "lr"), b = bucket(it.status);
+      var st = el("i", "st st-" + b, it.status || t(BUCKET_LABEL[b])); st.title = it.status || "";
+      lr.appendChild(st); lr.appendChild(el("small", null, t("Class {c}", { c: it.classNumber || "—" })));
+      r.appendChild(lm); r.appendChild(lr); rows.appendChild(r);
+    });
+  }
+
+  function showVerdict(q, data) {
+    var rs = $("rs"), ledger = $("ledger"), leadP = $("lead-p");
+    rs.parentNode.classList.toggle("solo", !data);
+    if (data) {
+      var items = data.results || [], total = data.count != null ? data.count : items.length;
+      var risk = riskOf(q, items), R = RISK[risk];
+      rs.hidden = false;
+      rs.style.setProperty("--c", R.color);
+      rs.classList.toggle("shake", risk === "High" && !REDUCED);
+      $("stamp").innerHTML = stampSvg(t(R.stamp), t(R.sub), R.color);
+      $("rs-head").textContent = t(R.head);
+      $("rs-body").textContent = t(R.body);
+      var m = $("meter"); m.textContent = ""; m.setAttribute("aria-label", t("{r} risk", { r: t(risk) }));
+      for (var i = 0; i < 5; i++) { var s = el("i", "seg" + (i < R.n ? " on" : "")); s.style.setProperty("--i", i); m.appendChild(s); }
+      var chips = $("chips"); chips.textContent = "";
+      var big = el("span", "big"); var bb = el("b", null, Number(total).toLocaleString("en-IN"));
+      big.appendChild(bb); big.appendChild(document.createTextNode(" " + t("results for “{q}”", { q: q })));
+      chips.appendChild(big);
+      var counts = {};
+      items.forEach(function (it) { var b = bucket(it.status); counts[b] = (counts[b] || 0) + 1; });
+      ["registered", "objected", "pending", "ended"].forEach(function (b) {
+        if (counts[b]) chips.appendChild(el("span", "st st-" + b, counts[b] + " " + t(BUCKET_LABEL[b]).toLowerCase()));
+      });
+      leadP.textContent = t("Every match, who owns it, which class, and an expert’s advice on “{q}”. Free.", { q: q });
+      if (items.length) {
+        ledger.hidden = false;
+        renderRows(items, false);
+        var more = $("more"), rest = Math.max(0, total - 2);
+        more.hidden = !rest;
+        more.textContent = rest === 1 ? t("1 more match is in your WhatsApp report.") : t("{n} more matches are in your WhatsApp report.", { n: rest.toLocaleString("en-IN") });
+      } else ledger.hidden = true;
+      track("tm_preview_result", { risk: risk, matches: total });
+    } else {
+      // Preview unavailable (busy / network): go straight to the report form.
+      rs.hidden = true; ledger.hidden = true;
+      leadP.textContent = t("We couldn’t show a quick preview just now. Leave your number and we’ll send the full check for “{q}” on WhatsApp, free.", { q: q });
+    }
+    setState("done");
+    track("tm_popup_open", { search_type: "WORD_MARK", preview: !!data }, "TMPopupOpen");
+    setTimeout(function () { var h = data ? $("rs-head") : $("lead-h"); if (h.focus) h.focus({ preventScroll: true }); }, 60);
+  }
+
+  // ---- Lead form → /api/trademark/whatsapp-report ----
+  var lead = $("lead"), err2 = $("err2"), mob = $("f-mobile"), btn = $("lead-btn"), btnTxt = $("lead-txt");
+  function fail(text, field) {
+    err2.textContent = text; err2.hidden = false;
+    if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); }
+    return false;
+  }
+  ["input", "change"].forEach(function (ev) { lead.addEventListener(ev, function (e) { if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid"); err2.hidden = true; }); });
+  // Digits only; drop a +91 / 0 prefix from paste/autofill; cap at 10.
   mob.addEventListener("input", function () {
     var d = mob.value.replace(/\D/g, "");
     if (d.length > 10 && d.indexOf("91") === 0) d = d.slice(2);
     else if (d.length > 10 && d.charAt(0) === "0") d = d.slice(1);
     mob.value = d.slice(0, 10);
   });
+  // Optional logo → name + logo (composite) search in the full report
+  var fileIn = $("logo-file");
+  $("logo-add").addEventListener("click", function () { fileIn.click(); });
+  fileIn.addEventListener("change", function () {
+    var f = fileIn.files && fileIn.files[0]; if (!f) return;
+    if (!/^image\/(png|jpeg)$/.test(f.type)) { fileIn.value = ""; return fail(t("Choose your logo as a PNG or JPG image.")); }
+    if (f.size > 2 * 1024 * 1024) { fileIn.value = ""; return fail(t("Logo must be 2 MB or smaller.")); }
+    logo = f;
+    $("logo-img").src = URL.createObjectURL(f); $("logo-name").textContent = f.name;
+    $("logo-chip").hidden = false; $("logo-add").hidden = true;
+    track("tm_logo_added", {});
+  });
+  $("logo-x").addEventListener("click", function () { logo = null; fileIn.value = ""; $("logo-chip").hidden = true; $("logo-add").hidden = false; });
 
-  f2.addEventListener("submit", function (e) {
+  function resetLead() {
+    lead.hidden = false; $("sent").hidden = true; err2.hidden = true;
+    btn.disabled = false; btnTxt.textContent = t("Send me the report");
+  }
+
+  lead.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (btn2.disabled) return;
-    var m = mob.value.trim(), name = f2.name.value.replace(/\s+/g, " ").trim();
-    var brand = brandIn.value.replace(/\s+/g, " ").trim();
-    if (brand.length < 2) { brandBox.classList.add("editing"); return fail(err2, brandIn, t("Please enter the brand name you want to check.")); }
-    if (!f2.state.value) return fail(err2, f2.state, t("Please select your state."));
-    commitBrand();
-    data.brand = brand; data.constitution = f2.constitution.value; data.state = f2.state.value;
-    if (!/^[6-9]\d{9}$/.test(m)) { mob.closest(".grp").setAttribute("aria-invalid", "true"); return fail(err2, mob, t("Please enter a valid 10-digit WhatsApp number.")); }
-    mob.closest(".grp").removeAttribute("aria-invalid");
-    if (name.length < 2) { f2.name.closest(".grp").setAttribute("aria-invalid", "true"); return fail(err2, f2.name, t("Please enter your name.")); }
-    // Letters in any script (translated pages: names typed in Hindi, Tamil, Urdu…); \p{M} = Indic vowel signs
-    if (!/^\p{L}[\p{L}\p{M} .']*$/u.test(name)) { f2.name.closest(".grp").setAttribute("aria-invalid", "true"); return fail(err2, f2.name, t("Name can contain only letters, spaces, dots and apostrophes.")); }
-    f2.name.closest(".grp").removeAttribute("aria-invalid");
-    data.mobile = m; data.name = name;
-    if (f2.company_website.value) { done(t("Your Trademark Search Report has been sent to WhatsApp +91 {m}.", { m: m })); return; } // honeypot: fake success, send nothing
+    if (btn.disabled) return;
+    var name = lead.name.value.replace(/\s+/g, " ").trim(), m = mob.value.trim(), st = lead.state.value;
+    if (name.length < 2) return fail(t("Enter your name."), lead.name);
+    // Letters in any script (translated pages); \p{M} = Indic vowel signs
+    if (!/^\p{L}[\p{L}\p{M} .']*$/u.test(name)) return fail(t("Name can contain only letters, spaces, dots and apostrophes."), lead.name);
+    if (!/^[6-9]\d{9}$/.test(m)) return fail(t("Enter a valid 10-digit mobile number."), mob);
+    if (!st) return fail(t("Please select your state."), lead.state);
+    var q = current.q;
+    if (lead.company_website.value) { sent({ whatsappSent: true }, name, m); return; } // honeypot: fake success
 
-    var s = data.search || {}, fd = new FormData();
+    var fd = new FormData();
     fd.append("name", name);
     fd.append("mobile", m);
-    fd.append("state", data.state);
-    if (data.constitution) fd.append("constitution", data.constitution); // CRM company constitution
-    // Brand-name search: the (possibly edited) brand from step 1. Owner /
-    // application no.: what they searched. Logo only: no q, the image is the search.
-    var q = s.type === "PROPRIETOR_NAME" || s.type === "APPLICATION_NUMBER" ? s.q : data.brand;
-    if (s.file) { fd.append("image", s.file); if (s.type === "COMPOSITE") fd.append("q", q); }
-    else { fd.append("q", q); fd.append("type", s.type || "WORD_MARK"); }
-    if (s.cls) fd.append("classes", s.cls);
+    fd.append("state", st);
+    if (lead.constitution.value) fd.append("constitution", lead.constitution.value);
+    // Same params as the preview (WORD_MARK, limit 10, no classes) → server cache hit, no extra credit.
+    fd.append("q", q);
+    if (logo) fd.append("image", logo); else fd.append("type", "WORD_MARK");
     fd.append("limit", "10");
-    var a = Object.assign({}, attr); delete a.landing_cta;
-    fd.append("attribution", JSON.stringify(a));
+    fd.append("attribution", JSON.stringify(attr));
 
-    btn2.disabled = true; txt2.textContent = t("Sending your report…");
-    track("tm_report_submit", { search_type: s.type || "WORD_MARK", state: data.state }, "TMReportSubmit");
+    btn.disabled = true; btnTxt.innerHTML = '<span class="spin" aria-label="' + esc(t("Sending")) + '"></span>';
+    track("tm_report_submit", { search_type: logo ? "COMPOSITE" : "WORD_MARK", state: st }, "TMReportSubmit");
     fetch(BASE + "/api/trademark/whatsapp-report", { method: "POST", body: fd })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
       .then(function (res) {
-        if (res.j && res.j.limitReached) { track("tm_report_error", { reason: "limit_reached", status: res.status }); return fail(err2, null, t("This number has used its 10 free searches. Sign in to see your saved reports, or talk to our trademark experts.")); }
-        if (!res.ok) { track("tm_report_error", { reason: "server", status: res.status }); return fail(err2, null, t((res.j && res.j.message) || "Could not send your report right now. Please try again.")); }
-        // Our own copy of the server's two success messages, so they can be translated
-        done(res.j.whatsappSent === false
-          ? t("We couldn't send the report to your WhatsApp right now — our team will share it with you shortly.")
-          : t("Your Trademark Search Report has been sent to WhatsApp +91 {m}.", { m: m }), res.j, q);
+        if (res.j && res.j.limitReached) { track("tm_report_error", { reason: "limit_reached", status: res.status }); return fail(t("This number has used its 10 free searches. Call +91 95399 95533 and our experts will help.")); }
+        if (!res.ok) { track("tm_report_error", { reason: "server", status: res.status }); return fail(t((res.j && res.j.message) || "Couldn’t send your request. Try again, or call +91 95399 95533.")); }
+        sent(res.j, name, m);
         // reportUrl comes back only when this request created the customer (= a new CRM lead)
         var isNew = !!res.j.reportUrl, score = res.j.assessment && res.j.assessment.probability;
-        var leadP = { lead_source: "trademark_whatsapp", form: "trademark-search-lp", search_type: s.type || "WORD_MARK", state: data.state,
-                      new_customer: isNew, whatsapp_sent: res.j.whatsappSent !== false, matches: (res.j.results && res.j.results.total) || 0,
-                      score: typeof score === "number" ? Math.round(score) : undefined, content_name: "Free Trademark Search", currency: "INR", value: 0 };
-        // Meta "Lead" (what the ads optimise for) only when a CRM lead was raised; an
-        // existing customer gets the report but no new lead → custom event instead.
-        if (isNew) track("generate_lead", leadP, "Lead", true, "tmlead-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
-        else track("tm_report_existing_customer", leadP, "TMExistingCustomer");
+        var p = { lead_source: "trademark_whatsapp", form: "trademark-search-lp", search_type: logo ? "COMPOSITE" : "WORD_MARK", state: st,
+                  new_customer: isNew, whatsapp_sent: res.j.whatsappSent !== false, matches: (res.j.results && res.j.results.total) || 0,
+                  score: typeof score === "number" ? Math.round(score) : undefined, content_name: "Free Trademark Search", currency: "INR", value: 0 };
+        // Meta "Lead" (what the ads optimise for) only when a CRM lead was raised.
+        if (isNew) track("generate_lead", p, "Lead", true, "tmlead-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
+        else track("tm_report_existing_customer", p, "TMExistingCustomer");
       })
-      .catch(function () { track("tm_report_error", { reason: "network" }); fail(err2, null, t("Network error. Please check your connection and try again.")); })
-      .finally(function () { btn2.disabled = false; txt2.textContent = t("Send My Free Report on WhatsApp"); });
+      .catch(function () { track("tm_report_error", { reason: "network" }); fail(t("Couldn’t send your request. Try again, or call +91 95399 95533.")); })
+      .finally(function () { if (!lead.hidden) { btn.disabled = false; btnTxt.textContent = t("Send me the report"); } });
   });
 
-  // Success: close the popup and show the result under the search bar —
-  // WhatsApp status, score, first matches and "View full report".
-  function done(msg, j, q) {
+  function sent(j, name, m) {
     j = j || {};
-    var first = data.name ? data.name.split(" ")[0] : "";
-    var ok = $("res-ok");
-    ok.textContent = (j.whatsappSent === false ? "" : "✓ ") + (first ? first + ", " : "") + msg.charAt(0).toLowerCase() + msg.slice(1);
-    ok.className = "res-ok" + (j.whatsappSent === false ? " warn" : "");
-
-    var s = data.search || {};
-    var rq = q || data.brand || t("Your search");
-    $("res-q").textContent = s.type === "IMAGE" ? t("Your logo") : s.type === "COMPOSITE" ? t("{q} + logo", { q: rq }) : rq;
-    var r = j.results || { total: 0, items: [] };
-    var nv = { n: r.total, c: s.cls };
-    $("res-n").textContent = !r.total ? (s.cls ? t("No matching marks found in Class {c}", nv) : t("No matching marks found"))
-      : r.total === 1 ? (s.cls ? t("1 matching mark found in Class {c}", nv) : t("1 matching mark found"))
-      : (s.cls ? t("{n} matching marks found in Class {c}", nv) : t("{n} matching marks found", nv));
-
+    var first = name.split(" ")[0], ok = j.whatsappSent !== false;
+    lead.hidden = true; $("sent").hidden = false;
+    var okEl = $("sent-ok"); okEl.textContent = ok ? "✓" : "!"; okEl.classList.toggle("warn", !ok);
+    $("sent-h").textContent = ok ? t("Your report is on its way, {n}", { n: first }) : t("Thanks, {n}", { n: first });
+    $("sent-p").textContent = ok
+      ? t("We’ve sent it to +91 {m} on WhatsApp. An expert replies within 2 working hours.", { m: m })
+      : t("We couldn’t reach your WhatsApp just now. Our team will share the report with you shortly.");
     // Score (brand-name searches with matches)
-    var a = j.assessment, sc = $("res-score"), why = $("res-why");
+    var a = j.assessment, sc = $("score");
     if (a && typeof a.probability === "number") {
       var p = Math.max(0, Math.min(100, Math.round(a.probability)));
-      var ring = $("res-ring");
+      var ring = $("ring");
       ring.style.setProperty("--p", p);
-      ring.style.setProperty("--c", p >= 75 ? "#16a34a" : p >= 50 ? "#f59e0b" : "#dc2626");
-      $("res-pct").textContent = p + "%";
-      $("res-verdict").textContent = ({ can_apply: t("Good to apply"), apply_with_changes: t("Apply with changes"), not_advisable: t("Not advisable as is") })[a.verdict] || "";
+      ring.style.setProperty("--c", p >= 75 ? "#2E9E6F" : p >= 50 ? "#D55020" : "#EB6B5E");
+      $("ring-pct").textContent = p + "%";
+      $("score-v").textContent = ({ can_apply: t("Good to apply"), apply_with_changes: t("Apply with changes"), not_advisable: t("Not advisable as is") })[a.verdict] || "";
+      var why = $("score-why"); why.textContent = a.why || ""; why.hidden = !a.why;
       sc.hidden = false;
-      why.textContent = a.why || ""; why.hidden = !a.why;
-    } else { sc.hidden = true; why.hidden = true; }
-
-    // First matches
-    var list = $("res-list"); list.textContent = "";
-    if (!r.items || !r.items.length) {
-      var e = document.createElement("li"); e.className = "res-empty"; e.textContent = t("No identical or similar marks found in the Registry for this search."); list.appendChild(e);
-    } else r.items.forEach(function (t) {
-      var li = document.createElement("li");
-      var lg = document.createElement("span"); lg.className = "lg";
-      if (t.image) { var im = document.createElement("img"); im.src = t.image; im.alt = ""; im.loading = "lazy"; im.onerror = function () { lg.textContent = (t.wordMark || "?").charAt(0).toUpperCase(); }; lg.appendChild(im); }
-      else lg.textContent = (t.wordMark || "?").charAt(0).toUpperCase();
-      var tx = document.createElement("span"); tx.className = "t";
-      var b = document.createElement("b"); b.textContent = t.wordMark || tr("(Device mark)");
-      var sm = document.createElement("small"); sm.textContent = [tr("Class {c}", { c: t.classNumber || "—" }), t.applicationNumber ? tr("App. {n}", { n: t.applicationNumber }) : "", t.proprietorName].filter(Boolean).join(" · ");
-      tx.appendChild(b); tx.appendChild(sm);
-      var st = document.createElement("span"), sv = t.status || "—";
-      st.className = "st" + (/regist/i.test(sv) ? " reg" : /abandon|refus|withdr|expir|remov|reject/i.test(sv) ? " dead" : /object|oppos|accept|advert|formal|pending|marked|exam/i.test(sv) ? " obj" : "");
-      st.textContent = sv;
-      li.appendChild(lg); li.appendChild(tx); li.appendChild(st); list.appendChild(li);
-    });
-
-    // View full report: open it on this site (/trademark-report?t=…), whatever host the server's link names.
-    var rep = $("res-report"), href = "";
+    } else sc.hidden = true;
+    // Full report: opened on this site (/trademark-report?t=…) — new customers only.
+    var rep = $("sent-report"), href = "";
     if (j.reportUrl) { try { var u = new URL(j.reportUrl, location.href); if (u.pathname === "/trademark-report") href = u.pathname + u.search; } catch (x) {} }
     rep.hidden = !href; if (href) rep.href = href;
-    $("res-alt").hidden = !!href || j.whatsappSent === false;
-
-    var box = $("res"); box.hidden = false;
-    closeModal();
-    setTimeout(function () { box.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    $("sent-alt").hidden = !!href || !ok;
+    // Unlock the ledger with the server's rows (same search)
+    var r = j.results && j.results.items;
+    if (r && r.length) renderRows(r, true);
+    else document.querySelectorAll(".lrow.blur").forEach(function (x) { x.classList.remove("blur"); x.removeAttribute("aria-hidden"); });
+    $("more").hidden = true;
     try { sessionStorage.removeItem("tm_attr"); } catch (x) {}
+    setTimeout(function () { $("sent-h").focus({ preventScroll: true }); $("lead-card").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }); }, 60);
   }
 
-  // Sticky phone CTA: visible only while the hero form is scrolled away above
-  var mbar = $("mbar");
-  if ("IntersectionObserver" in window) {
-    document.body.classList.add("has-mbar");
-    new IntersectionObserver(function (en) {
-      var on = !en[0].isIntersecting && en[0].boundingClientRect.top < 0;
-      mbar.classList.toggle("show", on); mbar.setAttribute("aria-hidden", on ? "false" : "true");
-      mbar.querySelector("a").tabIndex = on ? 0 : -1;
-    }).observe(card);
-  }
+  // ---- Customer reviews: the real ones from admin Settings › Customer Reviews ----
+  // Trademark clients first, 6 at most. API down / none published → the row stays hidden.
+  (function () {
+    var box = $("reviews"); if (!box) return;
+    function initials(n) { return String(n || "").trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
+    fetch(BASE + "/api/customer-reviews/public").then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      var rows = (j && Array.isArray(j.data) ? j.data : []).filter(function (r) { return r && r.ClientName && r.ReviewText; });
+      if (!rows.length) return;
+      var isTm = function (r) { return /trade\s*mark/i.test(r.ServicesTaken || ""); };
+      rows = rows.filter(isTm).concat(rows.filter(function (r) { return !isTm(r); })).slice(0, 6);
+      rows.forEach(function (r) {
+        var f = el("figure", "reveal");
+        var top = el("div", "rv-top"), st = el("div", "stars");
+        st.setAttribute("aria-label", t("5 out of 5"));
+        st.innerHTML = new Array(6).join('<svg aria-hidden="true"><use href="#i-star"/></svg>');
+        top.appendChild(st);
+        if (isTm(r)) top.appendChild(el("span", "rv-tag", t("Trademark client")));
+        f.appendChild(top);
+        var q = el("blockquote", null, String(r.ReviewText).trim()); f.appendChild(q);
+        var more = el("button", "rv-more", t("Read more")); more.type = "button"; more.hidden = true;
+        more.addEventListener("click", function () { var o = f.classList.toggle("open"); more.textContent = o ? t("Show less") : t("Read more"); });
+        f.appendChild(more);
+        var cap = el("figcaption"), av = el("span", "av");
+        av.setAttribute("aria-hidden", "true");
+        if (r.PhotoUrl && /^https:\/\//.test(r.PhotoUrl)) {
+          var im = new Image(); im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.width = 46; im.height = 46; im.src = r.PhotoUrl;
+          im.onerror = function () { av.textContent = initials(r.ClientName); };
+          av.appendChild(im);
+        } else av.textContent = initials(r.ClientName);
+        var who = el("span"); who.appendChild(el("b", null, r.ClientName));
+        if (r.CompanyName) who.appendChild(el("small", null, r.CompanyName));
+        if (r.ServicesTaken) who.appendChild(el("small", "svc", r.ServicesTaken));
+        cap.appendChild(av); cap.appendChild(who); f.appendChild(cap);
+        box.appendChild(f);
+      });
+      box.hidden = false;
+      // "Read more" only where the text is actually cut off
+      requestAnimationFrame(function () {
+        box.querySelectorAll("figure").forEach(function (f) { var q = f.querySelector("blockquote"); if (q.scrollHeight > q.clientHeight + 2) f.querySelector(".rv-more").hidden = false; });
+      });
+      if (window.__revealObserve) box.querySelectorAll(".reveal").forEach(window.__revealObserve);
+      else box.querySelectorAll(".reveal").forEach(function (x) { x.classList.add("in"); });
+    }).catch(function () {});
+  })();
 
-  // "Check my brand name free" buttons further down: back to the search bar
-  document.querySelectorAll("a[data-top]").forEach(function (a) {
-    a.addEventListener("click", function (e) {
-      e.preventDefault();
-      toCard();
-      if (type !== "IMAGE") q.focus({ preventScroll: true });
+  // ---- Scroll effects: reveal cards, timeline fill, stat count-up ----
+  if ("IntersectionObserver" in window && !REDUCED) {
+    var io = new IntersectionObserver(function (en) {
+      en.forEach(function (x) { if (x.isIntersecting) { x.target.classList.add("in"); io.unobserve(x.target); } });
+    }, { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll(".reveal").forEach(function (x, i) { x.style.transitionDelay = (i % 3) * 70 + "ms"; io.observe(x); });
+    window.__revealObserve = function (x) { io.observe(x); }; // reviews arrive later
+    var cio = new IntersectionObserver(function (en) {
+      en.forEach(function (x) { if (x.isIntersecting) { countUp(x.target, +x.target.dataset.to, 1600); cio.unobserve(x.target); } });
+    }, { threshold: .6 });
+    document.querySelectorAll(".count").forEach(function (x) { cio.observe(x); });
+  } else {
+    document.querySelectorAll(".reveal").forEach(function (x) { x.classList.add("in"); });
+    document.querySelectorAll(".count").forEach(function (x) { x.textContent = (+x.dataset.to).toLocaleString("en-IN"); });
+  }
+  var tl = $("tl"), fill = $("tl-fill"), lis = tl.querySelectorAll("li"), ticking = false;
+  function tlUpdate() {
+    ticking = false;
+    var r = tl.getBoundingClientRect(), line = innerHeight * 0.7;
+    var f = Math.max(0, Math.min(1, (line - r.top) / r.height));
+    fill.style.setProperty("--f", REDUCED ? 1 : f);
+    lis.forEach(function (li) { li.classList.toggle("on", REDUCED || li.getBoundingClientRect().top < line); });
+  }
+  addEventListener("scroll", function () { if (!ticking) { ticking = true; requestAnimationFrame(tlUpdate); } }, { passive: true });
+  tlUpdate();
+
+  // ---- FAQ ----
+  document.querySelectorAll(".faq button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var f = b.parentNode, open = !f.classList.contains("on");
+      document.querySelectorAll(".faq.on").forEach(function (o) { o.classList.remove("on"); o.firstChild.setAttribute("aria-expanded", "false"); });
+      if (open) { f.classList.add("on"); b.setAttribute("aria-expanded", "true"); track("faq_open", { question: b.textContent.trim().slice(0, 100) }); }
     });
   });
+
+  // ---- Sticky phone CTA: after 600px of scroll, idle state only ----
+  var sticky = $("sticky");
+  function stickyCheck() {
+    var on = state === "idle" && scrollY > 600;
+    sticky.classList.toggle("show", on);
+    sticky.setAttribute("aria-hidden", on ? "false" : "true");
+    sticky.querySelector("button").tabIndex = on ? 0 : -1;
+  }
+  addEventListener("scroll", stickyCheck, { passive: true });
 })();
 </script>
 </body>
