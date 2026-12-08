@@ -15,7 +15,7 @@ const PaymentSuccess = () => {
         const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
         return () => clearTimeout(id);
     }, [secondsLeft]);
-    return (<QuoteOutcomeLayout title="Payment Successful" description="Thank you for your payment. Your transaction was completed successfully." Icon={CheckCircle2} iconWrap="bg-green-50 text-green-600 ring-green-200">
+    return (<QuoteOutcomeLayout title="Payment Successful" description="Thank you for your payment. Your transaction was completed successfully." Icon={CheckCircle2} iconWrap="bg-green-50 text-green-600 ring-green-200" showHeader={false}>
       <a href={DASHBOARD_URL} className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F3C625] px-6 py-3 text-sm font-semibold text-black shadow hover:bg-yellow-400 sm:w-auto">
         Go to Dashboard
         <ArrowRight className="h-4 w-4"/>

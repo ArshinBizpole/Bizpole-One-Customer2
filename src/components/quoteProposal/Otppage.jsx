@@ -236,6 +236,8 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                     isIndividual: typeof isIndividual !== 'undefined' ? isIndividual : null,
                     yearly: typeof yearly !== 'undefined' ? yearly : null,
                     packageId: typeof PackageID !== 'undefined' ? PackageID : null,
+                    // The quote: an associate's quote is priced from the Associate Price.
+                    QuoteID: Number(quoteId) || null,
                 };
                 console.log('Matched State ID:', matchedStateId, ServiceIDs);
                 console.log('bulkApproveServicePrice Payload (object):', payloadToSend);
@@ -312,6 +314,8 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                     isIndividual: typeof isIndividual !== 'undefined' ? isIndividual : null,
                     yearly: typeof yearly !== 'undefined' ? yearly : null,
                     packageId: typeof PackageID !== 'undefined' ? PackageID : null,
+                    // The quote: an associate's quote is priced from the Associate Price.
+                    QuoteID: Number(quoteId) || null,
                 };
                 console.log('Matched State ID:', matchedStateId, ServiceIDs);
                 // Add debugging logs to inspect the payload and response for bulkApproveServicePrice
@@ -355,6 +359,8 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                     isIndividual: typeof isIndividual !== 'undefined' ? isIndividual : null,
                     yearly: typeof yearly !== 'undefined' ? yearly : null,
                     packageId: typeof PackageID !== 'undefined' ? PackageID : null,
+                    // The quote: an associate's quote is priced from the Associate Price.
+                    QuoteID: Number(quoteId) || null,
                 };
                 const bulkRes = await bulkApproveServicePrice(payloadToSend);
                 setBulkApproveData(withQuoteFallback(bulkRes, services));

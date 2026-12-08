@@ -1,10 +1,11 @@
 import React from "react";
-const QuoteOutcomeLayout = ({ title, description, Icon, iconWrap, children }) => (<div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-slate-50 to-slate-100">
-    <header className="border-b bg-white">
-      <div className="mx-auto flex max-w-5xl items-center px-3 py-2 sm:px-4 sm:py-3">
-        <img src="/image.png" alt="Bizpole Logo" className="h-10 w-auto object-contain sm:h-16"/>
-      </div>
-    </header>
+// showHeader={false}: card only, no logo header bar (payment success).
+const QuoteOutcomeLayout = ({ title, description, Icon, iconWrap, children, showHeader = true }) => (<div className="flex min-h-screen w-full flex-col bg-gradient-to-br from-slate-50 to-slate-100">
+    {showHeader && (<header className="border-b bg-white">
+        <div className="mx-auto flex max-w-5xl items-center px-3 py-2 sm:px-4 sm:py-3">
+          <img src="/image.png" alt="Bizpole Logo" className="h-10 w-auto object-contain sm:h-16"/>
+        </div>
+      </header>)}
 
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#E7E9EC] bg-white shadow-xl">
