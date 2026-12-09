@@ -100,6 +100,13 @@ import AssociateInvoices from "./pages/associate/AssociateInvoices";
 import ExploreServices from "./pages/associate/ExploreServices";
 import AssociateReferrals from "./pages/associate/AssociateReferrals";
 
+// Quote proposal link (port of the admin /quotes/saved-preview flow)
+import QuoteSavedPreview from "./components/quoteProposal/QuoteSavedPreview";
+import QuoteStatusPage from "./components/quoteProposal/Statuspage";
+import QuotePaymentSuccess from "./components/quoteProposal/PaymentSuccess";
+import QuotePaymentFailed from "./components/quoteProposal/PaymentFailed";
+import OrderPayLink from "./pages/orderPay/OrderPayLink";
+
 // Referral & Affiliate Programme (public + affiliate portal)
 import ReferralLanding from "./pages/ReferralLanding";
 import AffiliateLanding from "./pages/affiliate/AffiliateLanding";
@@ -162,6 +169,12 @@ function App() {
     "/dashboard",
     "/r/",
     "/affiliate/dashboard",
+    // Quote proposal pages carry their own Bizpole header
+    "/quotes/",
+    "/status-page",
+    "/payment-success",
+    "/payment-failed",
+    "/order-pay/",
 
     "/partner-privacy-policy",
     "/partner-terms-and-conditions",
@@ -229,6 +242,15 @@ function App() {
           <Route path="/partner-terms-and-conditions" element={<AssociateTermsAndConditions />} />
           <Route path="/partner-referral-conduct-policy" element={<AssociateReferralConductPolicy />} />
           <Route path="/partner-cancellation-refund-policy" element={<AssociateCancellationRefundPolicy />} />
+
+          {/* Quote proposal link: cover, quotation, service pages, terms,
+              approve / OTP / pay, and the outcome pages */}
+          <Route path="/quotes/saved-preview/:encrypted" element={<QuoteSavedPreview />} />
+          <Route path="/status-page" element={<QuoteStatusPage />} />
+          <Route path="/payment-success" element={<QuotePaymentSuccess />} />
+          <Route path="/payment-failed" element={<QuotePaymentFailed />} />
+          {/* Shareable order balance-payment link (server builds it from FRONTEND_URL) */}
+          <Route path="/order-pay/:token" element={<OrderPayLink />} />
 
           {/* Referral & Affiliate Programme */}
           <Route path="/r/:code" element={<ReferralLanding />} />
