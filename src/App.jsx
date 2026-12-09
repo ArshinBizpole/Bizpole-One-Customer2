@@ -106,6 +106,8 @@ import QuoteStatusPage from "./components/quoteProposal/Statuspage";
 import QuotePaymentSuccess from "./components/quoteProposal/PaymentSuccess";
 import QuotePaymentFailed from "./components/quoteProposal/PaymentFailed";
 import OrderPayLink from "./pages/orderPay/OrderPayLink";
+import FeedbackPage from "./pages/feedback/FeedbackPage";
+import ServiceFormlink from "./components/serviceFormLink/ServiceFormlink";
 
 // Referral & Affiliate Programme (public + affiliate portal)
 import ReferralLanding from "./pages/ReferralLanding";
@@ -251,6 +253,10 @@ function App() {
           <Route path="/payment-failed" element={<QuotePaymentFailed />} />
           {/* Shareable order balance-payment link (server builds it from FRONTEND_URL) */}
           <Route path="/order-pay/:token" element={<OrderPayLink />} />
+          {/* Customer feedback link (server builds it: <customer site>/feedback/<token>) */}
+          <Route path="/feedback/:token" element={<div className="crm-port"><FeedbackPage /></div>} />
+          {/* Service form link staff send to the client (CRM Copy Link / Send link) */}
+          <Route path="/serviceformlink/:serviceId" element={<div className="crm-port"><ServiceFormlink /></div>} />
 
           {/* Referral & Affiliate Programme */}
           <Route path="/r/:code" element={<ReferralLanding />} />
