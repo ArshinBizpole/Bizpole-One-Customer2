@@ -44,6 +44,7 @@ const PAGES = [
   [/^\/r\//, "Referral", null, true],
   [/^\/trademark-report/, "Trademark Report", null, true],
   [/^\/wa-login/, "Sign In", null, true],
+  [/^\/creg(\/|$)/, "Company Registration", null, true],
   [/^\/checking/, "Checking", null, true],
   [/^\/profile/, "My Profile", null, true],
   [/^\/dashboard\/bizpoleone\/trademark-search/, "Dashboard · Trademark Search", null, true],
@@ -53,6 +54,7 @@ const PAGES = [
   [/^\/dashboard\/bizpoleone\/billing/, "Dashboard · Billing", null, true],
   [/^\/dashboard\/bizpoleone\/support/, "Dashboard · Support", null, true],
   [/^\/dashboard\/bizpoleone\/referrals/, "Dashboard · Referrals", null, true],
+  [/^\/dashboard\/bizpoleone\/company-registration/, "Dashboard · Company Registration", null, true],
   [/^\/dashboard/, "Dashboard", null, true],
   [/^\/associate/, "Associate Portal", null, true],
 ];

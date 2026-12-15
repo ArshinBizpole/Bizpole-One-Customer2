@@ -12,10 +12,11 @@ import {
   LifeBuoy,
   Gift,
   SearchCheck,
+  Building2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { SHOW_CUSTOMER_REFER_AND_EARN } from "../utils/featureFlags";
+import { SHOW_COMPANY_REGISTRATION, SHOW_CUSTOMER_REFER_AND_EARN } from "../utils/featureFlags";
 
 // Phone-width menu: one scrollable row of tabs (Orders' two pages listed
 // directly) so the page itself starts right under the header, instead of the
@@ -25,6 +26,9 @@ const MOBILE_TABS = [
   { to: "/dashboard/bizpoleone/package", label: "Package Service", icon: Box },
   { to: "/dashboard/bizpoleone/individual", label: "Individual services", icon: Wrench },
   { to: "/dashboard/bizpoleone/tasks", label: "My task", icon: ListChecks },
+  ...(SHOW_COMPANY_REGISTRATION
+    ? [{ to: "/dashboard/bizpoleone/company-registration", label: "Company registration", icon: Building2 }]
+    : []),
   { to: "/dashboard/bizpoleone/trademark-search", label: "Trademark Search", icon: SearchCheck },
   { to: "/dashboard/bizpoleone/pricing", label: "Pricing & Plans", icon: CreditCard },
   { to: "/dashboard/bizpoleone/support", label: "Customer supports", icon: LifeBuoy },
@@ -188,6 +192,24 @@ const BizpoleOneDashboardLayout = () => {
                   {!isCollapsed && <span>My task</span>}
                 </NavLink>
               </li>
+
+              {/* Company registration (MCA): details + KYC for a new company */}
+              {SHOW_COMPANY_REGISTRATION && (
+              <li>
+                <NavLink
+                  to="/dashboard/bizpoleone/company-registration"
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-3 rounded-lg font-medium transition-all ${isActive
+                      ? "bg-[#FFC42A] text-white shadow-inner"
+                      : "text-gray-600 hover:bg-gray-50"
+                    }`
+                  }
+                >
+                  <Building2 size={20} />
+                  {!isCollapsed && <span>Company registration</span>}
+                </NavLink>
+              </li>
+              )}
 
               {/* Chat */}
               {/* <li>

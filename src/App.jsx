@@ -1,6 +1,6 @@
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { SHOW_CUSTOMER_REFER_AND_EARN } from "./utils/featureFlags";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import AOS from "aos";
 import useAutoLogout from "./hooks/useAutoLogout";
 import useLegacyReferral from "./hooks/useLegacyReferral";
@@ -115,6 +115,17 @@ import AffiliateLanding from "./pages/affiliate/AffiliateLanding";
 import AffiliateLayout from "./pages/affiliate/AffiliateLayout";
 import AffiliateDashboard from "./pages/affiliate/AffiliateDashboard";
 import { applyPageMeta } from "./utils/pageTitles";
+
+// Company registration (MCA incorporation): customer dashboard pages + public director link.
+// Lazy so the rest of the site doesn't download them.
+const RegistrationPortalList = lazy(() =>
+  import("./pages/CompanyRegistration/RegistrationPortal").then((m) => ({ default: m.RegistrationPortalList })),
+);
+const RegistrationPortalPage = lazy(() =>
+  import("./pages/CompanyRegistration/RegistrationPortal").then((m) => ({ default: m.RegistrationPortalPage })),
+);
+const CompanyRegistrationLink = lazy(() => import("./pages/CompanyRegistration/LinkLanding"));
+const lazyFallback = <div className="p-8 text-center text-gray-500" role="status">Loading…</div>;
 import { trackEvent } from "./utils/analytics";
 
 // Static pages in public/<slug>/ are served by the host on a full page load; a client-side
@@ -139,12 +150,15 @@ function App() {
   // Each route's own title / description / canonical (SEO), then its Google
   // Analytics page view — sent here (not by GA's automatic history tracking)
   // so it carries the new title.
+  // Paths that carry an access token (/creg/<token>) are reported without it.
   useEffect(() => {
-    applyPageMeta(location.pathname);
+    const isTokenPath = /^\/creg(\/|$)/.test(location.pathname);
+    const safePath = isTokenPath ? "/creg" : location.pathname;
+    applyPageMeta(safePath);
     trackEvent("page_view", {
       page_title: document.title,
-      page_location: window.location.href,
-      page_path: location.pathname,
+      page_location: isTokenPath ? `${window.location.origin}${safePath}` : window.location.href,
+      page_path: safePath,
     });
   }, [location.pathname]);
 
@@ -177,6 +191,8 @@ function App() {
     "/payment-success",
     "/payment-failed",
     "/order-pay/",
+    // Company registration director link carries its own header
+    "/creg",
 
     "/partner-privacy-policy",
     "/partner-terms-and-conditions",
@@ -257,6 +273,9 @@ function App() {
           <Route path="/feedback/:token" element={<div className="crm-port"><FeedbackPage /></div>} />
           {/* Service form link staff send to the client (CRM Copy Link / Send link) */}
           <Route path="/serviceformlink/:serviceId" element={<div className="crm-port"><ServiceFormlink /></div>} />
+          {/* Company registration link staff send to each director (token is scrubbed from the URL on load) */}
+          <Route path="/creg/:token" element={<Suspense fallback={lazyFallback}><CompanyRegistrationLink /></Suspense>} />
+          <Route path="/creg" element={<Suspense fallback={lazyFallback}><CompanyRegistrationLink /></Suspense>} />
 
           {/* Referral & Affiliate Programme */}
           <Route path="/r/:code" element={<ReferralLanding />} />
@@ -315,6 +334,14 @@ function App() {
                     element={SHOW_CUSTOMER_REFER_AND_EARN ? <Referrals /> : <Navigate to="/dashboard/bizpoleone" replace />}
                   />
                   <Route path="trademark-search" element={<TrademarkSearch embedded />} />
+                  <Route
+                    path="company-registration"
+                    element={<Suspense fallback={lazyFallback}><RegistrationPortalList /></Suspense>}
+                  />
+                  <Route
+                    path="company-registration/:id"
+                    element={<Suspense fallback={lazyFallback}><RegistrationPortalPage /></Suspense>}
+                  />
                 </Route>
               </Route>
 

@@ -18,7 +18,7 @@
          the pixel sends the page URL to Meta. -->
     <script>
       (function () {
-        if (/^\/(trademark-report|wa-login|dashboard|profile|affiliate\/dashboard|associate|checking)(\/|$)/i.test(location.pathname)) return;
+        if (/^\/(trademark-report|wa-login|dashboard|profile|affiliate\/dashboard|associate|checking|creg)(\/|$)/i.test(location.pathname)) return;
         window.bpPixelFirstUrl = location.href;
         var s = document.createElement("script");
         s.src = "/lp/meta-pixel.js"; s.async = true;
