@@ -1,9 +1,12 @@
 // Where the registration is. Phones: "Step 2 of 8" + bar + the current step's text.
 // Wider screens: the full step row. NAME_ONLY registrations show only the name step.
+// Review (3) and Sign (4) open the "Review & sign" section when `onReviewSign` is given.
 import { Check } from "lucide-react";
 import { STAGES, stageIndex } from "./cregLabels";
 
-export default function StageProgress({ stage, scope }) {
+const REVIEW_SIGN = new Set(["CCF", "SIGN"]);
+
+export default function StageProgress({ stage, scope, onReviewSign = null, awaitingSignature = false }) {
   const steps = scope === "NAME_ONLY" ? STAGES.filter((s) => s.code === "NAME" || s.code === "DONE") : STAGES;
   let current = steps.findIndex((s) => s.code === String(stage || "").toUpperCase());
   if (current < 0) current = Math.max(0, stageIndex(stage));
@@ -32,6 +35,15 @@ export default function StageProgress({ stage, scope }) {
         >
           <div className="h-full rounded-full bg-[#F3C625] transition-all" style={{ width: `${Math.max(pct, 6)}%` }} />
         </div>
+        {onReviewSign && REVIEW_SIGN.has(cur.code) && (
+          <button
+            type="button"
+            onClick={onReviewSign}
+            className="mt-2 inline-flex min-h-[44px] items-center rounded-lg px-1 text-[14px] font-semibold text-[#1E2746] underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F3C625]"
+          >
+            {awaitingSignature ? "Review and sign your form" : "See your confirmation form"}
+          </button>
+        )}
       </div>
 
       {/* Tablet / desktop */}
@@ -54,10 +66,25 @@ export default function StageProgress({ stage, scope }) {
               >
                 {isDone ? <Check className="h-4 w-4" aria-hidden="true" /> : i + 1}
               </span>
-              <span className={`mt-1.5 px-1 text-[12px] leading-tight ${isCurrent ? "font-semibold text-[#1E2746]" : "text-gray-600"}`}>
-                {s.short}
-                <span className="sr-only">{isDone ? " (done)" : isCurrent ? " (current step)" : ""}</span>
-              </span>
+              {onReviewSign && REVIEW_SIGN.has(s.code) ? (
+                <button
+                  type="button"
+                  onClick={onReviewSign}
+                  className={`mt-1 min-h-[32px] rounded px-1 text-[12px] leading-tight underline decoration-dotted underline-offset-2 hover:text-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F3C625] ${
+                    isCurrent ? "font-semibold text-[#1E2746]" : "text-gray-700"
+                  }`}
+                >
+                  {s.short}
+                  <span className="sr-only">
+                    {isDone ? " (done)" : isCurrent ? " (current step)" : ""} — open the confirmation form
+                  </span>
+                </button>
+              ) : (
+                <span className={`mt-1.5 px-1 text-[12px] leading-tight ${isCurrent ? "font-semibold text-[#1E2746]" : "text-gray-600"}`}>
+                  {s.short}
+                  <span className="sr-only">{isDone ? " (done)" : isCurrent ? " (current step)" : ""}</span>
+                </span>
+              )}
             </li>
           );
         })}

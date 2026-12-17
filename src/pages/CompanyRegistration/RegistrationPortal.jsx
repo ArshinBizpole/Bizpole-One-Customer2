@@ -17,20 +17,20 @@ import RegistrationWorkspace from "./RegistrationWorkspace";
 const BASE = "/dashboard/bizpoleone/company-registration";
 
 export function RegistrationPortalList() {
-  const [state, setState] = useState({ status: "loading", rows: [], error: null });
+  const [state, setState] = useState({ status: "loading", rows: [], error: null, dataEntry: false });
 
   const load = async () => {
     setState((s) => ({ ...s, status: "loading" }));
     const features = await getPortalFeatures();
     if (!features.enabled) {
-      setState({ status: "off", rows: [], error: null });
+      setState({ status: "off", rows: [], error: null, dataEntry: false });
       return;
     }
     try {
       const rows = await listMyRegistrations();
-      setState({ status: "ready", rows, error: null });
+      setState({ status: "ready", rows, error: null, dataEntry: features.dataEntry });
     } catch (err) {
-      setState({ status: err.code === "FEATURE_OFF" ? "off" : "error", rows: [], error: err });
+      setState({ status: err.code === "FEATURE_OFF" ? "off" : "error", rows: [], error: err, dataEntry: false });
     }
   };
 
@@ -71,7 +71,11 @@ export function RegistrationPortalList() {
   return (
     <div className="mx-auto w-full max-w-3xl">
       <h1 className="text-[20px] font-bold text-[#1E2746]">Company registration</h1>
-      <p className="mt-1 text-[14px] text-gray-600">Fill in the details and upload the documents for your new company.</p>
+      <p className="mt-1 text-[14px] text-gray-600">
+        {state.dataEntry
+          ? "Fill in the details and upload the documents for your new company."
+          : "Track your registration, then review and sign your confirmation form when it's ready."}
+      </p>
       {state.rows.length === 0 ? (
         <div className="mt-4 rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5">
           <Building2 className="mx-auto h-10 w-10 text-gray-300" aria-hidden="true" />
@@ -98,7 +102,7 @@ export function RegistrationPortalList() {
                       {r.updatedAt ? ` · updated ${formatDate(r.updatedAt)}` : ""}
                     </p>
                   </div>
-                  <Chip tone={r.editable && ["NAME", "KYC", "CCF"].includes(r.stage) ? "amber" : "gray"}>
+                  <Chip tone={state.dataEntry && r.editable && ["NAME", "KYC", "CCF"].includes(r.stage) ? "amber" : "gray"}>
                     {stage?.short || r.stage || "In progress"}
                   </Chip>
                   <ChevronRight className="h-5 w-5 text-gray-400" aria-hidden="true" />

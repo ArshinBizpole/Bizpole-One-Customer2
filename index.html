@@ -80,7 +80,8 @@
          "Page changes based on browser history events" must be off in the GA
          stream's enhanced measurement. Events: src/utils/analytics.js -->
     <script>
-      if (/(^|\.)bizpole\.io$/.test(location.hostname)) {
+      // Not on /creg (director links carry an access token in the first URL; no analytics there).
+      if (/(^|\.)bizpole\.io$/.test(location.hostname) && !/^\/creg(\/|$)/i.test(location.pathname)) {
         var s = document.createElement("script");
         s.async = true;
         s.src = "https://www.googletagmanager.com/gtag/js?id=G-PNZSLDSE7D";

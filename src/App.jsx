@@ -150,11 +150,13 @@ function App() {
   // Each route's own title / description / canonical (SEO), then its Google
   // Analytics page view — sent here (not by GA's automatic history tracking)
   // so it carries the new title.
-  // Paths that carry an access token (/creg/<token>) are reported without it.
+  // Paths that carry an access token (/creg/<token>, director links + CCF signing) send no
+  // analytics at all; their page meta uses the token-free path.
   useEffect(() => {
     const isTokenPath = /^\/creg(\/|$)/.test(location.pathname);
     const safePath = isTokenPath ? "/creg" : location.pathname;
     applyPageMeta(safePath);
+    if (isTokenPath) return;
     trackEvent("page_view", {
       page_title: document.title,
       page_location: isTokenPath ? `${window.location.origin}${safePath}` : window.location.href,

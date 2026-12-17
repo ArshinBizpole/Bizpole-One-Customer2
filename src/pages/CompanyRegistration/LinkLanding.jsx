@@ -5,7 +5,8 @@
 //    (navigate to /creg, replace) so it isn't in history, screenshots, analytics or a Referer.
 // 2. <meta name="referrer" content="no-referrer"> while this page is open.
 // 3. GET /api/creg-link → who it is for + where a code can go → OTP → 60-minute session.
-// 4. The registration workspace, limited to this person's own details and documents.
+// 4. The registration workspace, limited to this person's own details and documents. With
+//    customer data entry off (the default) it is review-and-sign only and opens on the form.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { LogOut, ShieldCheck } from "lucide-react";
@@ -234,8 +235,11 @@ export default function LinkLanding() {
                 </h1>
                 <p className="mt-1 text-[14px] text-gray-700">
                   Bizpole is registering{" "}
-                  <strong className="font-semibold text-gray-900">{info.companyDisplayName || "a company"}</strong> and needs your
-                  details and documents. We'll send you a one-time code first so only you can open this.
+                  <strong className="font-semibold text-gray-900">{info.companyDisplayName || "a company"}</strong>
+                  {info.dataEntry
+                    ? " and needs your details and documents."
+                    : " and needs you to review and sign its confirmation form."}{" "}
+                  We'll send you a one-time code first so only you can open this.
                 </p>
               </div>
             </div>

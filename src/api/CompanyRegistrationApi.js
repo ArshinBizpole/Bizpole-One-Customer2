@@ -67,6 +67,17 @@ const CODE_MESSAGES = {
   FORBIDDEN: "You don't have access to this.",
   UNKNOWN_FIELD: "Something went wrong while saving. Please refresh the page and try again.",
   SERVER_ERROR: "Something went wrong on our side. Please try again.",
+  // CCF review + sign (contract §19)
+  CCF_CHANGED: "The details changed; please review the new version.",
+  INVALID_STATUS: "This form can't be signed or changed right now. We've loaded its latest status.",
+  ALREADY_SIGNED: "You've already signed this form.",
+  NOT_A_SIGNER: "This person doesn't sign this form.",
+  CONTACT_NOT_VERIFIED: "The code can only go to a verified mobile or e-mail. Try the other option, or verify your contact first.",
+  SIGNATURE_INVALID: "We couldn't read the signature. Please clear it and sign again.",
+  CONSENT_REQUIRED: "Please tick the box to confirm the details.",
+  // Customer data entry switched off (customer_portal.data_entry.enabled): staff collect details
+  // through the service's Document Collection; the customer only reviews and signs.
+  DATA_ENTRY_OFF: "Your Bizpole executive is preparing these details for you, so they can't be changed here. You'll get a link to review and sign your confirmation form.",
 };
 
 export const messageForError = (err) => {
@@ -232,6 +243,17 @@ const linkCall = async (config) => {
 
 const asArray = (v) => (Array.isArray(v) ? v : Array.isArray(v?.rows) ? v.rows : []);
 
+/**
+ * `dataEntry` from a feature / context payload (top level or under `features`).
+ * Returns true / false when the server said so, `null` when the payload doesn't carry it.
+ */
+const readDataEntry = (d) => {
+  if (!d || typeof d !== "object") return null;
+  if (typeof d.dataEntry === "boolean") return d.dataEntry;
+  if (d.features && typeof d.features.dataEntry === "boolean") return d.features.dataEntry;
+  return null;
+};
+
 export const normaliseMissing = (m) => ({
   ok: Boolean(m?.ok),
   errors: asArray(m?.errors),
@@ -242,7 +264,7 @@ export const normaliseMissing = (m) => ({
  * The workspace context both clients return.
  * `viewer.personId` is set for a link holder: everything they see and edit is that one person.
  */
-function buildContext({ mode, registration, persons, office, capital, documents, missing, editable, lockedReason, dataVersion, viewerPersonId }) {
+function buildContext({ mode, registration, persons, office, capital, documents, missing, editable, lockedReason, dataVersion, viewerPersonId, dataEntry }) {
   const reg = registration || {};
   return {
     mode,
@@ -259,6 +281,11 @@ function buildContext({ mode, registration, persons, office, capital, documents,
     missing: normaliseMissing(missing),
     editable: editable !== false,
     lockedReason: lockedReason ?? null,
+    /**
+     * Customer data entry (setting customer_portal.data_entry.enabled). Missing = false: the
+     * customer / director only reviews and signs the CCF; staff collect everything else.
+     */
+    dataEntry: dataEntry === true,
     viewer: {
       personId: viewerPersonId ?? null,
       canEditCompany: mode === "portal",
@@ -269,14 +296,28 @@ function buildContext({ mode, registration, persons, office, capital, documents,
 
 // ── portal-only calls ────────────────────────────────────────────────────────
 
-/** 200 = on. Any other answer (404 FEATURE_OFF, 401, network) = off (contract §15 / §2). */
-export async function getPortalFeatures() {
-  try {
-    const data = await call(portalHttp, { method: "GET", url: `${PORTAL_BASE}/features` });
-    return { enabled: data?.enabled !== false };
-  } catch {
-    return { enabled: false };
-  }
+// The list page and the workspace both need the feature payload; one answer is reused for a
+// short while so opening a registration (and every refresh after a save) doesn't refetch it.
+const FEATURES_TTL_MS = 60_000;
+let featuresCache = null; // { at, promise }
+
+/**
+ * 200 = on. Any other answer (404 FEATURE_OFF, 401, network) = off (contract §15 / §2).
+ * `dataEntry` (contract §20): true only when the server says so; missing = false.
+ */
+export function getPortalFeatures({ fresh = false } = {}) {
+  if (!fresh && featuresCache && Date.now() - featuresCache.at < FEATURES_TTL_MS) return featuresCache.promise;
+  const promise = (async () => {
+    try {
+      const data = await call(portalHttp, { method: "GET", url: `${PORTAL_BASE}/features` });
+      return { enabled: data?.enabled !== false, dataEntry: readDataEntry(data) === true };
+    } catch {
+      featuresCache = null; // don't keep a failure
+      return { enabled: false, dataEntry: false };
+    }
+  })();
+  featuresCache = { at: Date.now(), promise };
+  return promise;
 }
 
 /** The signed-in customer's own registrations (max 50, newest first). */
@@ -294,6 +335,74 @@ export async function listMyRegistrations() {
     editable: r.editable !== false,
     updatedAt: r.updatedAt || null,
   }));
+}
+
+
+// ── CCF review + sign (contract §19) ────────────────────────────────────────
+
+const CORRECTION_SECTIONS = new Set(["company", "shareholding", "directors", "other"]);
+
+/** Only an https URL (or http on localhost for dev servers) may be shown in a frame or opened. */
+export const safeFileUrl = (u) => {
+  if (typeof u !== "string" || !u) return "";
+  try {
+    const url = new URL(u);
+    if (url.protocol === "https:") return url.toString();
+    if (url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1")) return url.toString();
+  } catch {
+    // fall through
+  }
+  return "";
+};
+
+/**
+ * `SignerView` (§19.5) in one shape for portal + link. `null` = nothing sent to this viewer yet
+ * (or e-signature is off). The server decides who may sign (`canSign`, `myPersonIds`) and masks
+ * every PAN except the viewer's own; nothing here tries to unmask anything.
+ */
+export function normaliseCcfView(d) {
+  const c = d?.ccf;
+  if (!c || typeof c !== "object" || !c.ccfId) return null;
+  const mine = new Set(asArray(d.myPersonIds).map((x) => String(x)));
+  const signers = asArray(d.signers).map((x) => ({
+    personId: x.personId ?? null,
+    name: String(x.name || ""),
+    role: String(x.role || ""),
+    signed: Boolean(x.signed),
+    signedAt: x.signedAt || null,
+    canSign: Boolean(x.canSign),
+    isYou: x.personId != null && mine.has(String(x.personId)),
+  }));
+  const status = String(c.status || "sent");
+  return {
+    ccfId: c.ccfId,
+    version: Number(c.version) || null,
+    status,
+    dataHash: String(c.dataHash || ""),
+    sentAt: c.sentAt || null,
+    signedCompleteAt: c.signedCompleteAt || null,
+    pdfUrl: safeFileUrl(d.pdfUrl),
+    viewAs: d.viewAs ?? null,
+    signPolicy: d.signPolicy === "one" ? "one" : "all",
+    required: Number(d.required) || 0,
+    signedCount: Number(d.signedCount) || 0,
+    complete: Boolean(d.complete) || status === "signed",
+    signers,
+    myPersonIds: asArray(d.myPersonIds),
+    /** People this viewer may sign for right now. */
+    signAs: signers.filter((s) => s.canSign && s.isYou),
+    /** Verified contacts of `viewAs` (masked). Empty → verify a contact first. */
+    signChannels: asArray(d.signChannels).filter((ch) => ch && (ch.channel === "sms" || ch.channel === "email")),
+    corrections: asArray(d.corrections).map((x) => ({
+      correctionId: x.correctionId ?? x.id,
+      section: CORRECTION_SECTIONS.has(x.section) ? x.section : "other",
+      text: String(x.text || ""),
+      createdAt: x.createdAt || null,
+      resolved: Boolean(x.resolved || x.resolvedAt),
+    })),
+    canRequestCorrection: Boolean(d.canRequestCorrection),
+    consentText: String(d.consentText || ""),
+  };
 }
 
 // ── shared client interface ──────────────────────────────────────────────────
@@ -323,11 +432,15 @@ export function createPortalClient(registrationId) {
   const base = `${PORTAL_BASE}/${encodeURIComponent(String(registrationId))}`;
   const req = (method, path, data, extra = {}) => call(portalHttp, { method, url: `${base}${path}`, data, ...extra });
   const pid = (personId) => `/persons/${encodeURIComponent(String(personId))}`;
+  const cid = (ccfId) => encodeURIComponent(String(ccfId));
   return {
     mode: "portal",
     async getContext() {
-      const d = (await req("GET", "")) || {};
-      return buildContext({ mode: "portal", ...d });
+      // Registration + feature payload in parallel (no waterfall); GET /:id wins if it carries dataEntry.
+      const [d, features] = await Promise.all([req("GET", ""), getPortalFeatures()]);
+      const body = d || {};
+      const fromBody = readDataEntry(body);
+      return buildContext({ mode: "portal", ...body, dataEntry: fromBody ?? features.dataEntry });
     },
     saveCompany: (body) => req("PUT", "/company", body),
     saveOffice: (body) => req("PUT", "/office", body),
@@ -340,6 +453,20 @@ export function createPortalClient(registrationId) {
     uploadDocument: ({ file, docType, personId, docDate }, onProgress) =>
       req("POST", "/documents", multipart(file, { docType, personId, docDate }), uploadCfg(onProgress)),
     getDocumentUrl: (documentId) => req("GET", `/documents/${encodeURIComponent(String(documentId))}/url`),
+    // CCF (§19.3). `personId` (one of myPersonIds) picks whose copy is shown.
+    async getCcf(personId) {
+      const q = personId != null ? { params: { personId } } : {};
+      return normaliseCcfView(await req("GET", "/ccf/current", undefined, q));
+    },
+    /** No separate URL endpoint: a fresh 60-second pdfUrl comes with a new GET. */
+    async getCcfPdfUrl(_ccfId, personId) {
+      const v = await this.getCcf(personId);
+      return { url: v?.pdfUrl || "" };
+    },
+    requestCcfCorrection: (ccfId, { section, text }) => req("POST", `/ccf/${cid(ccfId)}/corrections`, { section, text }),
+    sendSignOtp: (ccfId, { personId, channel }) => req("POST", `/ccf/${cid(ccfId)}/sign/otp`, { personId, channel }),
+    signCcf: (ccfId, { personId, channel, otp, signaturePng, consent }) =>
+      req("POST", `/ccf/${cid(ccfId)}/sign`, { personId, channel, otp, signaturePng, consent }),
   };
 }
 
@@ -350,11 +477,18 @@ export function createPortalClient(registrationId) {
  */
 export function createLinkClient() {
   const req = (method, path, data, extra = {}) => linkCall({ method, url: `${LINK_BASE}${path}`, data, ...extra });
+  // dataEntry as last seen on GET /api/creg-link (the link's feature payload, contract §20).
+  let infoDataEntry = null;
   return {
     mode: "link",
     hasSession: hasLinkSession,
-    /** → { state, expiresAt, person:{firstName}, companyDisplayName, channels:[{channel, sentTo}] } */
-    getLinkInfo: () => req("GET", ""),
+    /** → { state, expiresAt, person:{firstName}, companyDisplayName, channels:[{channel, sentTo}], dataEntry } */
+    async getLinkInfo() {
+      const d = await req("GET", "");
+      const de = readDataEntry(d);
+      if (de !== null) infoDataEntry = de;
+      return d ? { ...d, dataEntry: de === true } : d;
+    },
     sendLinkOtp: (channel) => req("POST", "/otp", { channel }),
     async verifyLinkOtp(channel, otp) {
       const d = await req("POST", "/verify", { channel, otp });
@@ -366,6 +500,19 @@ export function createLinkClient() {
     async getContext() {
       const d = (await req("GET", "/me")) || {};
       const person = d.person || null;
+      // /me may carry dataEntry itself; otherwise use (or fetch once) the link's feature payload.
+      let dataEntry = readDataEntry(d);
+      if (dataEntry === null) {
+        if (infoDataEntry === null) {
+          try {
+            await this.getLinkInfo();
+          } catch (err) {
+            if (err?.code === "LINK_INVALID" || err?.code === "FEATURE_OFF") throw err;
+            // anything else: fall back to "off" (review and sign only)
+          }
+        }
+        dataEntry = infoDataEntry === true;
+      }
       return buildContext({
         mode: "link",
         registration: d.registration,
@@ -378,6 +525,7 @@ export function createLinkClient() {
         lockedReason: d.lockedReason,
         dataVersion: d.dataVersion,
         viewerPersonId: person?.personId ?? null,
+        dataEntry,
       });
     },
     savePerson: (_personId, body) => req("PATCH", "/person", body),
@@ -386,6 +534,19 @@ export function createLinkClient() {
     uploadDocument: ({ file, docType, docDate }, onProgress) =>
       req("POST", "/documents", multipart(file, { docType, docDate }), uploadCfg(onProgress)),
     getDocumentUrl: (documentId) => req("GET", `/documents/${encodeURIComponent(String(documentId))}/url`),
+    // CCF (§19.4): always the link's own person. `ccfId` goes in the body (must be the current
+    // version, else CCF_CHANGED); a personId is never sent (the server refuses it).
+    async getCcf() {
+      return normaliseCcfView(await req("GET", "/ccf"));
+    },
+    async getCcfPdfUrl() {
+      const v = await this.getCcf();
+      return { url: v?.pdfUrl || "" };
+    },
+    requestCcfCorrection: (ccfId, { section, text }) => req("POST", "/ccf/corrections", { ccfId, section, text }),
+    sendSignOtp: (ccfId, { channel }) => req("POST", "/ccf/sign/otp", { ccfId, channel }),
+    signCcf: (ccfId, { channel, otp, signaturePng, consent }) =>
+      req("POST", "/ccf/sign", { ccfId, channel, otp, signaturePng, consent }),
     async logout() {
       try {
         await req("POST", "/logout", {});

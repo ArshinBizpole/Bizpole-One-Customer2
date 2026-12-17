@@ -1,13 +1,17 @@
 // Overview: where the registration is, and exactly what is still needed from this viewer.
 // The to-do list is the server's `missing` object (§14.8): staff-only rules and documents waiting
 // for review are already removed there, and a link holder only gets their own items.
-import { CheckCircle2, ChevronRight, Clock } from "lucide-react";
+// Data entry off (ctx.dataEntry false, the default): no to-do list at all. Staff collect the
+// details through the service's Document Collection; this page shows where things stand and the
+// "Review and sign" banner once a confirmation form is sent.
+import { CheckCircle2, ChevronRight, Clock, FileSignature } from "lucide-react";
 import { useRegistration } from "../../components/companyRegistration/RegistrationContext";
 import { Card, Chip, btnPrimary } from "../../components/companyRegistration/CregUi";
 import {
   ENTITY_LABELS,
   REVIEW_STATUS,
   SECTIONS,
+  ccfNeedsMe,
   docLabel,
   formatDate,
   personName,
@@ -25,11 +29,12 @@ const DOC_REASON = {
 };
 
 export default function RegistrationHome() {
-  const { ctx, goTo } = useRegistration();
+  const { ctx, goTo, ccfSummary } = useRegistration();
   const reg = ctx.registration;
   const isLink = ctx.mode === "link";
   const stage = stageMeta(ctx.stage);
   const collecting = ["NAME", "KYC", "CCF"].includes(ctx.stage);
+  const dataEntry = ctx.dataEntry;
 
   const personById = Object.fromEntries(ctx.persons.map((p) => [String(p.personId), p]));
   const docByKey = Object.fromEntries(ctx.documents.map((d) => [`${d.docType}:${d.personId ?? ""}`, d]));
@@ -59,7 +64,41 @@ export default function RegistrationHome() {
 
   return (
     <div className="flex flex-col gap-3">
-      {collecting && ctx.editable ? (
+      {ccfNeedsMe(ccfSummary) && (
+        <Card className="ring-2 ring-[#F3C625]">
+          <div className="flex items-start gap-3">
+            <FileSignature className="mt-0.5 h-7 w-7 shrink-0 text-[#1E2746]" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[16px] font-semibold text-[#1E2746]">Your confirmation form is ready</h3>
+              <p className="mt-1 text-[14px] text-gray-700">
+                Please check every detail, then sign it online. If anything is wrong, request a correction instead of signing.
+              </p>
+              <button type="button" className={`${btnPrimary} mt-3 w-full sm:w-auto`} onClick={() => goTo("ccf")}>
+                Review and sign
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
+      {!dataEntry ? (
+        <Card>
+          <div className="flex items-start gap-3">
+            {ctx.stage === "DONE" ? (
+              <CheckCircle2 className="mt-0.5 h-7 w-7 shrink-0 text-green-600" aria-hidden="true" />
+            ) : (
+              <Clock className="mt-0.5 h-7 w-7 shrink-0 text-[#E0AE00]" aria-hidden="true" />
+            )}
+            <div>
+              <h3 className="text-[16px] font-semibold text-[#1E2746]">{stage?.label || "In progress"}</h3>
+              <p className="mt-1 text-[14px] text-gray-700">
+                {collecting
+                  ? "Your Bizpole executive is preparing your company details. You'll get a link to review and sign your confirmation form."
+                  : stage?.customerText || "Our team is working on your registration."}
+              </p>
+            </div>
+          </div>
+        </Card>
+      ) : collecting && ctx.editable ? (
         totalTodo > 0 ? (
           <Card
             title={isLink ? "What we still need from you" : "What's left to fill"}
@@ -155,7 +194,7 @@ export default function RegistrationHome() {
           {reg.updatedAt && <Fact label="Last updated">{formatDate(reg.updatedAt)}</Fact>}
           {isLink && ctx.persons[0] && <Fact label="You are added as">{rolesText(ctx.persons[0])}</Fact>}
         </dl>
-        {ctx.documents.length > 0 && (
+        {dataEntry && ctx.documents.length > 0 && (
           <div className="mt-4 border-t border-gray-100 pt-3">
             <p className="mb-2 text-[13px] font-medium text-gray-600">Documents</p>
             <div className="flex flex-wrap gap-2">

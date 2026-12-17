@@ -3,16 +3,17 @@
 // Sections render one at a time; each saves on its own (see useSectionSave).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Building2, FileText, Landmark, LayoutList, MapPin, Users } from "lucide-react";
+import { Building2, FileSignature, FileText, Landmark, LayoutList, MapPin, Users } from "lucide-react";
 import { messageForError } from "../../api/CompanyRegistrationApi";
 import { RegistrationCtx } from "../../components/companyRegistration/RegistrationContext";
 import StageProgress from "../../components/companyRegistration/StageProgress";
 import { Notice, Spinner, btnPrimary } from "../../components/companyRegistration/CregUi";
-import { ENTITY_LABELS, SECTIONS, sectionForIssue } from "../../components/companyRegistration/cregLabels";
+import { ENTITY_LABELS, SECTIONS, ccfNeedsMe, sectionForIssue } from "../../components/companyRegistration/cregLabels";
 import RegistrationHome from "./RegistrationHome";
 import { CapitalSection, CompanySection, OfficeSection } from "./CompanyDetailsForm";
 import PeopleForm from "./PeopleForm";
 import DocumentsUpload from "./DocumentsUpload";
+import CcfReview from "./CcfReview";
 
 const ICONS = {
   overview: LayoutList,
@@ -21,24 +22,42 @@ const ICONS = {
   capital: Landmark,
   people: Users,
   documents: FileText,
+  ccf: FileSignature,
 };
 
-/** Sections this viewer can use. Link holders: their own details + documents only. */
-function sectionsFor(ctx) {
+/** Stages from which a confirmation form can exist (review, sign, and the signed copy later). */
+const CCF_STAGES = new Set(["CCF", "SIGN", "DSC", "MCA", "TRACKING", "DONE"]);
+
+/** "Review & sign" is listed at CCF / SIGN, and later only when a form was actually sent. */
+const showCcfSection = (ctx, ccf) => ctx.scope !== "NAME_ONLY" && (ctx.stage === "CCF" || ctx.stage === "SIGN" || Boolean(ccf));
+
+/**
+ * Sections this viewer can use. Link holders: their own details + documents only (+ the form to sign).
+ * Data entry off (default): no detail / document sections at all, whoever is viewing; staff
+ * collect those through the service's Document Collection and the customer only reviews and signs.
+ * A ?s= for a hidden section falls back to the overview (see `active` below).
+ */
+function sectionsFor(ctx, ccf) {
+  const ccfItem = showCcfSection(ctx, ccf) ? [{ key: "ccf", label: "Review & sign" }] : [];
+  if (!ctx.dataEntry) return [{ key: "overview", label: "Overview" }, ...ccfItem];
   if (ctx.mode === "link") {
     return [
       { key: "overview", label: "Overview" },
       { key: "people", label: "Your details" },
       { key: "documents", label: "Your documents" },
+      ...ccfItem,
     ];
   }
   if (ctx.scope === "NAME_ONLY") return SECTIONS.filter((s) => s.key === "overview" || s.key === "company");
-  return SECTIONS;
+  return [...SECTIONS, ...ccfItem];
 }
 
+
 /** Open to-do items per section, from the server's `missing` object (§14.8). */
-function todoCounts(missing) {
+function todoCounts(missing, dataEntry) {
   const counts = {};
+  if (!dataEntry) return counts; // nothing for the customer to fill in
+
   (missing?.errors || []).forEach((e) => {
     const s = sectionForIssue(e);
     if (s) counts[s] = (counts[s] || 0) + 1;
@@ -62,11 +81,29 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
   const dirtyRef = useRef({});
   const [dirtyTick, setDirtyTick] = useState(0);
   const headingRef = useRef(null);
+  // Summary of the confirmation form for the nav + overview (CcfReview loads its own full copy).
+  const [ccfSummary, setCcfSummary] = useState(null);
+  // Set when a save / upload was refused because customer data entry was switched off meanwhile.
+  const [dataEntryOffNotice, setDataEntryOffNotice] = useState(false);
 
+  /**
+   * Every section passes its errors here first; true = handled, the section stops quietly.
+   * - link session ended / link revoked → back to the link page;
+   * - DATA_ENTRY_OFF (data entry switched off after this page loaded) → drop unsaved edits and
+   *   switch the workspace to review-and-sign only; the detail sections disappear and the
+   *   active one falls back to the overview.
+   */
   const authLost = useCallback(
     (err) => {
       if (client.mode === "link" && (err?.code === "LINK_SESSION_REQUIRED" || err?.code === "LINK_INVALID")) {
         onAuthLost?.(err.code);
+        return true;
+      }
+      if (err?.code === "DATA_ENTRY_OFF") {
+        dirtyRef.current = {};
+        setDirtyTick((t) => t + 1);
+        setCtx((prev) => (prev ? { ...prev, dataEntry: false } : prev));
+        setDataEntryOffNotice(true);
         return true;
       }
       return false;
@@ -141,6 +178,22 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client]);
 
+  // Quietly look for a sent form once the registration reaches the CCF stage. Any failure
+  // (switched off, not sent yet) just means "no form": the section then says it isn't ready.
+  const ccfStageKey = ctx && ctx.scope !== "NAME_ONLY" && CCF_STAGES.has(ctx.stage) ? `${ctx.stage}:${ctx.dataVersion}` : "";
+  const refreshCcf = useCallback(async () => {
+    if (typeof client.getCcf !== "function") return;
+    try {
+      setCcfSummary(await client.getCcf());
+    } catch (err) {
+      if (!authLost(err)) setCcfSummary(null);
+    }
+  }, [client, authLost]);
+  useEffect(() => {
+    if (ccfStageKey) refreshCcf();
+    else setCcfSummary(null);
+  }, [ccfStageKey, refreshCcf]);
+
   const applyVersion = useCallback((v) => {
     const n = Number(v);
     if (Number.isFinite(n) && n > 0) setCtx((prev) => (prev ? { ...prev, dataVersion: n } : prev));
@@ -172,8 +225,11 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [anyDirty]);
 
-  const sections = ctx ? sectionsFor(ctx) : [];
-  const requested = params.get("s") || "overview";
+  const sections = ctx ? sectionsFor(ctx, ccfSummary) : [];
+  // A director link with data entry off opens straight on the form to review / sign (when there
+  // is one); otherwise the overview, which says the form is being prepared.
+  const defaultKey = ctx && !ctx.dataEntry && ctx.mode === "link" && sections.some((s) => s.key === "ccf") ? "ccf" : "overview";
+  const requested = params.get("s") || defaultKey;
   const active = sections.some((s) => s.key === requested) ? requested : "overview";
 
   const goTo = useCallback(
@@ -186,14 +242,14 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
         setDirtyTick((t) => t + 1);
       }
       const next = new URLSearchParams(params);
-      if (key === "overview") next.delete("s");
+      if (key === defaultKey) next.delete("s");
       else next.set("s", key);
       setParams(next, { replace: false, state: location.state });
       // Move focus to the section heading for keyboard / screen-reader users.
       setTimeout(() => headingRef.current?.focus(), 0);
       window.scrollTo({ top: 0, behavior: "smooth" });
     },
-    [active, params, setParams, location.state],
+    [active, defaultKey, params, setParams, location.state],
   );
 
   const value = useMemo(
@@ -210,8 +266,11 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
         goTo,
         authLost,
         readOnly: !ctx.editable,
+        ccfSummary,
+        refreshCcf,
+        noteCcf: setCcfSummary,
       },
-    [client, ctx, reload, refreshSoft, applyVersion, setLocked, patchCtx, markDirty, goTo, authLost],
+    [client, ctx, reload, refreshSoft, applyVersion, setLocked, patchCtx, markDirty, goTo, authLost, ccfSummary, refreshCcf],
   );
 
   if (loadError && !ctx) {
@@ -235,7 +294,8 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
   }
   if (!ctx) return <Spinner label="Opening your registration…" />;
 
-  const counts = todoCounts(ctx.missing);
+  const counts = todoCounts(ctx.missing, ctx.dataEntry);
+  if (ccfNeedsMe(ccfSummary)) counts.ccf = 1;
   const reg = ctx.registration;
   const title = reg.displayName || reg.approvedName || reg.proposedName1 || reg.companyName || "Your company";
   const activeMeta = sections.find((s) => s.key === active);
@@ -256,16 +316,46 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
             {headerRight}
           </div>
           <div className="mt-4">
-            <StageProgress stage={ctx.stage} scope={ctx.scope} />
+            <StageProgress
+              stage={ctx.stage}
+              scope={ctx.scope}
+              onReviewSign={sections.some((s) => s.key === "ccf") ? () => goTo("ccf") : null}
+              awaitingSignature={ccfNeedsMe(ccfSummary)}
+            />
           </div>
         </header>
 
-        {!ctx.editable && (
-          <Notice tone="info" className="mt-3" title="Your details are locked">
-            Your forms are being prepared, so these details can't be changed here any more. If something is wrong, please
-            tell your Bizpole contact{reg.executiveName ? ` (${reg.executiveName})` : ""}.
+        {dataEntryOffNotice && !ctx.dataEntry && (
+          <Notice tone="info" className="mt-3" title="Your details are being prepared for you">
+            {messageForError({ code: "DATA_ENTRY_OFF" })}
           </Notice>
         )}
+
+        {/* Data entry off: nothing here is editable by design, so no "locked" notice (the overview explains). */}
+        {ctx.dataEntry &&
+          !ctx.editable &&
+          (ctx.stage === "SIGN" && sections.some((s) => s.key === "ccf") ? (
+            <Notice
+              tone="info"
+              className="mt-3"
+              title="Your confirmation form has been sent"
+              action={
+                active !== "ccf" ? (
+                  <button type="button" className={btnPrimary} onClick={() => goTo("ccf")}>
+                    Review and sign
+                  </button>
+                ) : null
+              }
+            >
+              Details can't be edited while the form is out for signature. If something is wrong, use “Request a correction” on
+              the form; that re-opens your details.
+            </Notice>
+          ) : (
+            <Notice tone="info" className="mt-3" title="Your details are locked">
+              Your forms are being prepared, so these details can't be changed here any more. If something is wrong, please
+              tell your Bizpole contact{reg.executiveName ? ` (${reg.executiveName})` : ""}.
+            </Notice>
+          ))}
 
         <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-start">
           {/* Section switcher: scrollable chips on phones, a list on large screens */}
@@ -292,7 +382,7 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
                           className={`ml-1 rounded-full px-1.5 text-[11px] font-bold ${isActive ? "bg-[#1E2746] text-white" : "bg-red-100 text-red-800"}`}
                         >
                           {n}
-                          <span className="sr-only"> item{n === 1 ? "" : "s"} to do</span>
+                          <span className="sr-only">{s.key === "ccf" ? " signature needed" : ` item${n === 1 ? "" : "s"} to do`}</span>
                         </span>
                       )}
                     </button>
@@ -326,6 +416,8 @@ function SectionBody({ active }) {
       return <PeopleForm />;
     case "documents":
       return <DocumentsUpload />;
+    case "ccf":
+      return <CcfReview />;
     default:
       return <RegistrationHome />;
   }

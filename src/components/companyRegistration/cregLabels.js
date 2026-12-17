@@ -5,8 +5,8 @@
 export const STAGES = [
   { code: "NAME", label: "Company name", short: "Name", customerText: "We are getting your company name approved." },
   { code: "KYC", label: "Your details & documents", short: "Details", customerText: "Fill in the details and upload the documents below." },
-  { code: "CCF", label: "Review form", short: "Review", customerText: "We are preparing a confirmation form for you to check." },
-  { code: "SIGN", label: "Sign", short: "Sign", customerText: "Every director checks and signs the confirmation form." },
+  { code: "CCF", label: "Review form", short: "Review", customerText: "We prepare a confirmation form with everything that will be filed, for you to check." },
+  { code: "SIGN", label: "Sign", short: "Sign", customerText: "Every director checks the confirmation form and signs it online with a one-time code." },
   { code: "DSC", label: "Digital signatures", short: "DSC", customerText: "Digital signatures are being made for the directors." },
   { code: "MCA", label: "Filing with MCA", short: "Filing", customerText: "Our team is filing your application with the Ministry of Corporate Affairs." },
   { code: "TRACKING", label: "Approval", short: "Approval", customerText: "Your application is with the Registrar. We'll tell you as soon as it's approved." },
@@ -135,3 +135,6 @@ export const formatRupees = (n) =>
 
 export const personName = (p) =>
   [p?.firstName, p?.middleName, p?.lastName].filter(Boolean).join(" ").trim() || "New person";
+
+/** Does this viewer still have to sign the confirmation form? (nav badge + overview card) */
+export const ccfNeedsMe = (ccf) => Boolean(ccf && ccf.status === "sent" && Array.isArray(ccf.signAs) && ccf.signAs.length > 0);
