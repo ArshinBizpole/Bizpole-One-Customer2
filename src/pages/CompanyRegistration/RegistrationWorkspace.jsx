@@ -5,15 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { Building2, FileSignature, FileText, Landmark, LayoutList, MapPin, Users } from "lucide-react";
 import { messageForError } from "../../api/CompanyRegistrationApi";
-import { RegistrationCtx } from "../../components/companyRegistration/RegistrationContext";
+import { RegistrationCtx, useRegistration } from "../../components/companyRegistration/RegistrationContext";
 import StageProgress from "../../components/companyRegistration/StageProgress";
 import { Notice, Spinner, btnPrimary } from "../../components/companyRegistration/CregUi";
-import { ENTITY_LABELS, SECTIONS, ccfNeedsMe, sectionForIssue } from "../../components/companyRegistration/cregLabels";
+import { ENTITY_LABELS, SECTIONS, ccfNeedsMe, isPostSignStage, sectionForIssue } from "../../components/companyRegistration/cregLabels";
 import RegistrationHome from "./RegistrationHome";
 import { CapitalSection, CompanySection, OfficeSection } from "./CompanyDetailsForm";
 import PeopleForm from "./PeopleForm";
 import DocumentsUpload from "./DocumentsUpload";
 import CcfReview from "./CcfReview";
+import RegistrationProgress from "./RegistrationProgress";
 
 const ICONS = {
   overview: LayoutList,
@@ -230,7 +231,14 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
   // is one); otherwise the overview, which says the form is being prepared.
   const defaultKey = ctx && !ctx.dataEntry && ctx.mode === "link" && sections.some((s) => s.key === "ccf") ? "ccf" : "overview";
   const requested = params.get("s") || defaultKey;
-  const active = sections.some((s) => s.key === requested) ? requested : "overview";
+  // Data entry off = sign-only: the customer / director only checks and signs the CCF. No stage
+  // tracker, no menu: the form when one is out, otherwise a short "being prepared" note.
+  const signOnly = Boolean(ctx) && !ctx.dataEntry;
+  // After signing (DSC, MCA, TRACKING, DONE) the customer sees a read-only progress card, with the signed form below it.
+  const postSign = signOnly && ctx.scope !== "NAME_ONLY" && isPostSignStage(ctx.stage);
+  const active = signOnly
+    ? postSign ? "progress" : sections.some((s) => s.key === "ccf") ? "ccf" : "waiting"
+    : sections.some((s) => s.key === requested) ? requested : "overview";
 
   const goTo = useCallback(
     (key) => {
@@ -302,7 +310,7 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
 
   return (
     <RegistrationCtx.Provider value={value}>
-      <div className="mx-auto w-full max-w-5xl">
+      <div className={`mx-auto w-full ${signOnly ? "max-w-3xl" : "max-w-5xl"}`}>
         {/* Header */}
         <header className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -315,6 +323,7 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
             </div>
             {headerRight}
           </div>
+          {!signOnly && (
           <div className="mt-4">
             <StageProgress
               stage={ctx.stage}
@@ -323,6 +332,7 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
               awaitingSignature={ccfNeedsMe(ccfSummary)}
             />
           </div>
+          )}
         </header>
 
         {dataEntryOffNotice && !ctx.dataEntry && (
@@ -357,6 +367,14 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
             </Notice>
           ))}
 
+        {signOnly ? (
+          <section className="mt-3 w-full" aria-labelledby="creg-section-heading">
+            <h2 id="creg-section-heading" ref={headingRef} tabIndex={-1} className="sr-only">
+              {active === "ccf" ? "Review & sign" : active === "progress" ? "Registration progress" : "Confirmation form"}
+            </h2>
+            <SectionBody key={`${active}-${reloadKey}`} active={active} hasCcf={sections.some((s) => s.key === "ccf")} />
+          </section>
+        ) : (
         <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-start">
           {/* Section switcher: scrollable chips on phones, a list on large screens */}
           <nav aria-label="Registration sections" className="lg:sticky lg:top-3 lg:w-60 lg:shrink-0">
@@ -399,13 +417,21 @@ export default function RegistrationWorkspace({ client, onAuthLost, headerRight,
             <SectionBody key={`${active}-${reloadKey}`} active={active} />
           </section>
         </div>
+        )}
       </div>
     </RegistrationCtx.Provider>
   );
 }
 
-function SectionBody({ active }) {
+function SectionBody({ active, hasCcf = false }) {
   switch (active) {
+    case "progress":
+      return (
+        <div className="flex flex-col gap-3">
+          <RegistrationProgress />
+          {hasCcf && <CcfReview postSign />}
+        </div>
+      );
     case "company":
       return <CompanySection />;
     case "office":
@@ -418,7 +444,24 @@ function SectionBody({ active }) {
       return <DocumentsUpload />;
     case "ccf":
       return <CcfReview />;
+    case "waiting":
+      return <SignOnlyWaiting />;
     default:
       return <RegistrationHome />;
   }
+}
+
+/** Sign-only mode before a form is sent: nothing for the customer to do yet. */
+function SignOnlyWaiting() {
+  const { ctx } = useRegistration();
+  const reg = ctx.registration;
+  return (
+    <div className="rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-black/5">
+      <h3 className="text-[18px] font-semibold text-[#1E2746]">Your confirmation form is being prepared</h3>
+      <p className="mx-auto mt-2 max-w-md text-[14px] text-gray-700">
+        Your Bizpole executive{reg.executiveName ? ` (${reg.executiveName})` : ""} is preparing your company details. You'll
+        get a link to review and sign the form here. There is nothing you need to do until then.
+      </p>
+    </div>
+  );
 }

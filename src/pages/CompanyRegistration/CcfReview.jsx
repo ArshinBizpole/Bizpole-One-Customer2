@@ -63,7 +63,7 @@ function useIsWide() {
   return wide;
 }
 
-export default function CcfReview() {
+export default function CcfReview({ postSign = false }) {
   const { client, ctx, authLost, refreshSoft, noteCcf, goTo } = useRegistration();
   const [view, setView] = useState(undefined); // undefined = loading, null = nothing sent yet
   const [loadError, setLoadError] = useState(null);
@@ -180,8 +180,8 @@ export default function CcfReview() {
         <SignedCard view={view} name={justSigned.name} at={justSigned.at} complete={justSigned.complete} isLink={ctx.mode === "link"} />
       ) : view.status === "signed" ? (
         <Notice tone="success" title="This form is signed">
-          Every signature needed is in{view.signedCompleteAt ? ` (${fmtDateTime(view.signedCompleteAt)})` : ""}. Our team will now
-          prepare the digital signatures and the filing.
+          Every signature needed is in{view.signedCompleteAt ? ` (${fmtDateTime(view.signedCompleteAt)})` : ""}.
+          {postSign ? "" : " Our team will now prepare the digital signatures and the filing."}
         </Notice>
       ) : view.status === "corrections_requested" ? (
         <Notice tone="info" title="A correction was requested">
@@ -245,10 +245,27 @@ export default function CcfReview() {
           onStale={onStale}
           onSwitchSigner={switchSigner}
           onVerifyContact={ctx.dataEntry ? () => goTo("people") : null}
-          onSigned={(name, at, complete) => {
+          onSigned={(name, at, complete, personId) => {
             setChanged(false);
             setStatusNote("");
             setJustSigned({ name, at, complete });
+            // Show the signature at once; the reload below confirms it from the server.
+            setView((prev) => {
+              if (!prev || personId == null) return prev;
+              let added = 0;
+              const signers = prev.signers.map((s) => {
+                if (s.personId !== personId || s.signed) return s;
+                added += 1;
+                return { ...s, signed: true, signedAt: at };
+              });
+              return {
+                ...prev,
+                signers,
+                signedCount: prev.signedCount + added,
+                complete: prev.complete || complete,
+                signAs: prev.signAs.filter((s) => s.personId !== personId),
+              };
+            });
             load();
             refreshSoft();
           }}
@@ -774,7 +791,7 @@ function SignCard({ client, view, isPortal, authLost, onChanged, onStale, onSwit
           if (!res) return;
           setOtpOpen(false);
           setPng(null);
-          onSigned(signer?.name || "", res?.signedAt || new Date().toISOString(), Boolean(res?.complete));
+          onSigned(signer?.name || "", res?.signedAt || new Date().toISOString(), Boolean(res?.complete), res?.personId ?? signer?.personId ?? null);
         }}
       />
     </Card>

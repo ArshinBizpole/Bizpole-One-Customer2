@@ -138,3 +138,6 @@ export const personName = (p) =>
 
 /** Does this viewer still have to sign the confirmation form? (nav badge + overview card) */
 export const ccfNeedsMe = (ccf) => Boolean(ccf && ccf.status === "sent" && Array.isArray(ccf.signAs) && ccf.signAs.length > 0);
+
+/** Stages after the confirmation form is signed (read-only progress view). */
+export const isPostSignStage = (stage) => ["DSC", "MCA", "TRACKING", "DONE"].includes(String(stage || "").toUpperCase());

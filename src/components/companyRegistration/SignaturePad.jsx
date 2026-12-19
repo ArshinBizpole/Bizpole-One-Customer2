@@ -63,6 +63,8 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, disabled = fal
   const strokesRef = useRef([]);
   const activeRef = useRef(null); // { id, points }
   const [hasInk, setHasInk] = useState(false);
+  // Any stroke at all hides "Sign here" at once (hasInk only turns on when a stroke ends).
+  const [started, setStarted] = useState(false);
 
   const pointCount = () => strokesRef.current.reduce((n, s) => n + s.length, 0);
 
@@ -121,6 +123,7 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, disabled = fal
     const points = [toView(e)];
     activeRef.current = { id: e.pointerId, points };
     strokesRef.current = [...strokesRef.current, points];
+    setStarted(true);
     redraw();
   };
 
@@ -148,6 +151,7 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, disabled = fal
   const clear = useCallback(() => {
     strokesRef.current = [];
     activeRef.current = null;
+    setStarted(false);
     redraw();
     report();
   }, [redraw, report]);
@@ -215,7 +219,7 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, disabled = fal
         />
         {/* Baseline + hint, purely visual */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 bottom-[22%] border-b border-gray-300" />
-        {!hasInk && (
+        {!hasInk && !started && (
           <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[14px] text-gray-400">
             Sign here
           </p>
@@ -223,7 +227,7 @@ const SignaturePad = forwardRef(function SignaturePad({ onChange, disabled = fal
       </div>
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="text-[12px] text-gray-500">Use your finger on a phone, or the mouse on a computer.</p>
-        <button type="button" className={btnSecondary} onClick={clear} disabled={disabled || !hasInk}>
+        <button type="button" className={btnSecondary} onClick={clear} disabled={disabled || (!hasInk && !started)}>
           <Eraser className="h-4 w-4" aria-hidden="true" />
           Clear
         </button>
