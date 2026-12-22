@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import bizpoleLogo from "../../assets/images/logoofbizpole.png";
+import PaymentNoticeDialog from "../../components/PaymentNoticeDialog";
 
 const apiUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -28,13 +29,13 @@ const STATUS_VIEW = {
     icon: "!",
     title: "Link cancelled",
     text: "This payment link has been cancelled. Please contact your relationship manager.",
-    tone: "bg-red-50 text-red-700 ring-red-200",
+    tone: "bg-gray-50 text-gray-700 ring-gray-200",
   },
   expired: {
     icon: "⏱",
     title: "Link expired",
     text: "This payment link has expired. Please contact your relationship manager for a new one.",
-    tone: "bg-amber-50 text-amber-800 ring-amber-200",
+    tone: "bg-gray-50 text-gray-700 ring-gray-200",
   },
 };
 
@@ -45,6 +46,11 @@ const LockIcon = () => (
   </svg>
 );
 
+// After the server says a payment is already in progress (an earlier checkout
+// on this link is still open), wait this long before "Check again".
+const IN_PROGRESS_WAIT_SECONDS = 60;
+const fmtWait = (s) => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+
 const OrderPayLink = () => {
   const { token } = useParams();
   const [info, setInfo] = useState(null);
@@ -52,6 +58,15 @@ const OrderPayLink = () => {
   const [error, setError] = useState(null);
   const [paying, setPaying] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  // Server refused a new checkout: a payment on this link is in progress
+  // (message shown as sent) / already received (popup).
+  const [inProgress, setInProgress] = useState(null);
+  const [waitLeft, setWaitLeft] = useState(0);
+  const [alreadyPaidMessage, setAlreadyPaidMessage] = useState(null);
+  // Every message is a popup (no red/amber text on the page).
+  const [errorOpen, setErrorOpen] = useState(false);
+  const [showWait, setShowWait] = useState(false);
+  const [closedPopup, setClosedPopup] = useState(false);
 
   useEffect(() => {
     if (!token) return;
@@ -61,9 +76,15 @@ const OrderPayLink = () => {
         if (data.success) {
           setInfo(data);
           setSecondsLeft(Number(data.secondsLeft) || 0);
-        } else setError(data.message || "This payment link is not valid.");
+        } else {
+          setError(data.message || "This payment link is not valid.");
+          setErrorOpen(true);
+        }
       })
-      .catch(() => setError("Could not load this payment link."))
+      .catch(() => {
+        setError("Could not load this payment link.");
+        setErrorOpen(true);
+      })
       .finally(() => setLoading(false));
   }, [token]);
 
@@ -83,7 +104,21 @@ const OrderPayLink = () => {
     return () => clearInterval(id);
   }, [isActive]);
 
+  // "Check again" countdown after an in-progress answer.
+  useEffect(() => {
+    if (waitLeft <= 0) return;
+    const id = setInterval(() => setWaitLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [waitLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Link cancelled / expired (on load or when the countdown runs out).
+  const linkStatus = info?.status;
+  useEffect(() => {
+    if (linkStatus === "cancelled" || linkStatus === "expired") setClosedPopup(true);
+  }, [linkStatus]);
+
   const handlePay = async () => {
+    if (paying || waitLeft > 0) return;
     setPaying(true);
     setError(null);
     try {
@@ -93,10 +128,30 @@ const OrderPayLink = () => {
         window.location.href = data.paymentUrl;
         return;
       }
-      if (data.status && info) setInfo({ ...info, status: data.status });
+      // Paid already (e.g. from another phone): popup, and the link shows paid.
+      if (data.code === "PAYMENT_ALREADY_RECEIVED" || data.status === "paid") {
+        setInProgress(null);
+        setAlreadyPaidMessage(data.message || "");
+        if (info) setInfo({ ...info, status: "paid" });
+        setPaying(false);
+        return;
+      }
+      // An earlier checkout on this link is still open / could not be checked:
+      // the link stays usable — say so and let them check again shortly.
+      if (data.code === "PAYMENT_IN_PROGRESS" || data.code === "PAYMENT_STATUS_UNKNOWN" || data.status === "in_progress") {
+        setInProgress(data.message || "A payment for this order is already in progress. Please don't pay again.");
+        setWaitLeft(IN_PROGRESS_WAIT_SECONDS);
+        setShowWait(true);
+        setPaying(false);
+        return;
+      }
+      if (data.status && STATUS_VIEW[data.status] && info) setInfo({ ...info, status: data.status });
       setError(data.message || "Could not start the payment. Please try again.");
+      // A link that just turned cancelled / expired gets that popup instead.
+      setErrorOpen(data.status !== "cancelled" && data.status !== "expired");
     } catch {
-      setError("Could not start the payment. Please try again.");
+      setError("We couldn't reach the payment gateway. Please try again.");
+      setErrorOpen(true);
     }
     setPaying(false);
   };
@@ -106,6 +161,35 @@ const OrderPayLink = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#FFF8DC] via-white to-[#FFF1EE] flex justify-center px-4 py-8 sm:py-12 font-poppins">
+      <PaymentNoticeDialog
+        open={alreadyPaidMessage !== null}
+        tone="paid"
+        message={alreadyPaidMessage || "A payment for this order has already been received. No new payment is needed."}
+        note="Please don't pay again."
+        onClose={() => setAlreadyPaidMessage(null)}
+      />
+      <PaymentNoticeDialog
+        open={showWait && isActive && !!inProgress}
+        tone="wait"
+        title="A payment for this order is already in progress"
+        message={inProgress}
+        note={waitLeft > 0 ? `You can check again in ${fmtWait(waitLeft)}.` : undefined}
+        onClose={() => setShowWait(false)}
+      />
+      <PaymentNoticeDialog
+        open={errorOpen && !!error}
+        tone="error"
+        title="Payment"
+        message={error}
+        onClose={() => setErrorOpen(false)}
+      />
+      <PaymentNoticeDialog
+        open={closedPopup && !!closedView && alreadyPaidMessage === null}
+        tone="error"
+        title={closedView?.title}
+        message={closedView?.text}
+        onClose={() => setClosedPopup(false)}
+      />
       <div className="w-full max-w-md">
         <div className="flex justify-center mb-6">
           <img src={bizpoleLogo} alt="Bizpole" className="h-12 sm:h-14 object-contain mix-blend-multiply" />
@@ -121,8 +205,8 @@ const OrderPayLink = () => {
 
           {!loading && !info && (
             <div className="px-6 py-14 text-center">
-              <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-red-50 text-red-600 flex items-center justify-center text-2xl font-bold">!</div>
-              <div className="font-semibold text-gray-800">{error}</div>
+              <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center text-2xl font-bold">!</div>
+              <div className="font-semibold text-gray-800">This payment link can't be opened.</div>
             </div>
           )}
 
@@ -150,7 +234,7 @@ const OrderPayLink = () => {
                 {isActive && (
                   <div
                     className={`-mt-10 relative mb-5 mx-auto w-fit flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-md ring-1 ${
-                      urgent ? "bg-red-50 text-red-700 ring-red-200" : "bg-white text-[#1E2746] ring-gray-200"
+                      urgent ? "bg-amber-50 text-amber-800 ring-amber-200" : "bg-white text-[#1E2746] ring-gray-200"
                     }`}
                   >
                     <span>⏱ Link expires in</span>
@@ -193,13 +277,18 @@ const OrderPayLink = () => {
                   <>
                     <button
                       onClick={handlePay}
-                      disabled={paying}
+                      disabled={paying || waitLeft > 0}
                       className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#F3C625] hover:bg-[#E5B714] active:scale-[0.99] disabled:opacity-60 text-[#1E2746] font-extrabold text-base shadow-lg shadow-yellow-500/30 transition"
                     >
                       {paying ? (
                         <>
                           <span className="w-5 h-5 border-[3px] border-[#1E2746] border-t-transparent rounded-full animate-spin" />
                           Opening secure payment…
+                        </>
+                      ) : inProgress ? (
+                        <>
+                          <LockIcon />
+                          {waitLeft > 0 ? `Please wait ${fmtWait(waitLeft)}` : "Check again"}
                         </>
                       ) : (
                         <>
@@ -208,7 +297,6 @@ const OrderPayLink = () => {
                         </>
                       )}
                     </button>
-                    {error && <div className="text-red-600 text-sm text-center mt-3">{error}</div>}
                     <div className="mt-4 flex flex-wrap justify-center gap-2 text-[11px] font-semibold text-gray-500">
                       {["UPI", "Cards", "Net Banking", "Wallets"].map((m) => (
                         <span key={m} className="rounded-full bg-gray-100 px-3 py-1">{m}</span>
