@@ -6,6 +6,7 @@ import {
   getTasks,
   getResponseFieldsBySerId,
   getServiceTasks,
+  acceptCustomerServiceTask,
 } from "../api/TaskApi";
 import { serviceFormMapping } from "../api/Services/ServiceDetails";
 import { useLocation } from "react-router-dom";
@@ -148,6 +149,8 @@ export default function ServiceSelection() {
   const [externalTasks, setExternalTasks] = useState([]);
   const [loadingExternalTasks, setLoadingExternalTasks] = useState(false);
   const [externalTasksError, setExternalTasksError] = useState(null);
+  const [acceptingExternalTaskId, setAcceptingExternalTaskId] = useState(null);
+  const [acceptExternalTaskError, setAcceptExternalTaskError] = useState("");
 
 
   const [companyId, setCompanyId] = useState(() => getSecureItem("selectedCompany")?.CompanyID || null);
@@ -286,13 +289,13 @@ export default function ServiceSelection() {
     }
   }, [activeTab, selectedService, companyId, navQuoteId]);
 
-  // Fetch external (customer-visible) service tasks for the "Internal Task" tab —
+  // Fetch external (customer-visible) service tasks for the "Task Updates" tab —
   // i.e. updates on what the internal team is working on. These come from the same
   // tasks/servicetaskassignments pipeline used by the internal Client app's Task
   // Progress tab (ApprovalType is derived server-side from tasks.IsInternal) —
   // only rows marked 'External' are shown here.
   useEffect(() => {
-    if (activeTab === "Internal Task" && selectedService?.ServiceDetailID) {
+    if (activeTab === "Task Updates" && selectedService?.ServiceDetailID) {
       setLoadingExternalTasks(true);
       setExternalTasksError(null);
       getServiceTasks({ serviceDetailsId: selectedService.ServiceDetailID })
@@ -310,11 +313,34 @@ export default function ServiceSelection() {
           }
         })
         .finally(() => setLoadingExternalTasks(false));
-    } else if (activeTab === "Internal Task") {
+    } else if (activeTab === "Task Updates") {
       setExternalTasks([]);
       setExternalTasksError(null);
     }
   }, [activeTab, selectedService]);
+
+  const handleAcceptExternalTask = async (task) => {
+    const assignmentTaskId = Number(task?.ID);
+    const serviceDetailsId = Number(selectedService?.ServiceDetailID);
+    if (!assignmentTaskId || !serviceDetailsId) {
+      setAcceptExternalTaskError("This task could not be identified. Please refresh and try again.");
+      return;
+    }
+    setAcceptingExternalTaskId(assignmentTaskId);
+    setAcceptExternalTaskError("");
+    try {
+      const result = await acceptCustomerServiceTask({ assignmentTaskId, serviceDetailsId });
+      setExternalTasks((current) => current.map((item) =>
+        Number(item.ID) === assignmentTaskId
+          ? { ...item, CustomerAcceptedAt: result?.data?.customerAcceptedAt || new Date().toISOString() }
+          : item
+      ));
+    } catch (err) {
+      setAcceptExternalTaskError(err?.response?.data?.message || "Could not accept the task. Please try again.");
+    } finally {
+      setAcceptingExternalTaskId(null);
+    }
+  };
 
   // Fetch documents/response fields
   useEffect(() => {
@@ -1221,7 +1247,7 @@ const displayedUpcomingTasks =
       <div className="mt-6 md:mt-8 mb-6 border border-gray-200 rounded-xl">
         <div className="flex flex-wrap items-center justify-between gap-2 p-2">
           <div className="flex gap-6 md:gap-8 overflow-x-auto whitespace-nowrap max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {["Todo Task", "Documents", "Deliverables", "Internal Task"].map((tab) => (
+            {["Todo Task", "Documents", "Deliverables", "Task Updates"].map((tab) => (
               <button
                 key={tab}
                 onClick={() => {
@@ -1464,9 +1490,11 @@ const displayedUpcomingTasks =
           )}
 
         </div>
-      ) : activeTab === "Internal Task" ? (
+      ) : activeTab === "Task Updates" ? (
         <div className="bg-white rounded-lg p-4 sm:p-8 mb-8">
-          <h3 className="text-lg font-semibold text-gray-800 mb-4">Internal Task</h3>
+          <h3 className="text-lg font-semibold text-gray-800 mb-2">Task Updates</h3>
+          <p className="text-sm text-gray-500 mb-4">Review customer-visible tasks from the Bizpole team and accept them to confirm you have seen them.</p>
+          {acceptExternalTaskError && <p role="alert" className="text-sm text-red-600 mb-3">{acceptExternalTaskError}</p>}
           {loadingExternalTasks ? (
             <p className="text-gray-600">Loading task progress...</p>
           ) : externalTasksError ? (
@@ -1475,8 +1503,8 @@ const displayedUpcomingTasks =
             <div className="flex flex-col gap-3">
               {externalTasks.map((task) => (
                 <div
-                  key={task.TaskID}
-                  className="flex items-center justify-between border border-gray-200 rounded-2xl px-4 sm:px-5 py-3 gap-2"
+                  key={task.ID || task.TaskID}
+                  className="flex items-center justify-between border border-gray-200 rounded-2xl px-4 sm:px-5 py-3 gap-3"
                 >
                   <div className="min-w-0 max-w-lg">
                     <span className="block text-sm text-gray-700 truncate">{task.TaskName}</span>
@@ -1495,6 +1523,18 @@ const displayedUpcomingTasks =
                         status set in Task Master (server-side). */}
                     {task.CustomerStatus || task.status}
                   </span>
+                  {task.CustomerAcceptedAt ? (
+                    <span className="flex-shrink-0 text-xs font-semibold text-green-700 bg-green-50 px-3 py-1 rounded-full">Accepted</span>
+                  ) : String(task.CustomerStatus || task.status || "").toLowerCase() === "completed" ? null : (
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptExternalTask(task)}
+                      disabled={acceptingExternalTaskId === Number(task.ID)}
+                      className="flex-shrink-0 rounded-lg bg-yellow-400 hover:bg-yellow-500 disabled:opacity-60 px-4 py-2 text-sm font-semibold text-gray-900"
+                    >
+                      {acceptingExternalTaskId === Number(task.ID) ? "Accepting…" : "Accept task"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
