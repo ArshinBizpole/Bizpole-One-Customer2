@@ -234,6 +234,12 @@ function syncCachedUserQuote(companyId, companyName, quote) {
 // No deal is created here — that stays gated behind convert-to-deal, once
 // service details are known. Non-blocking: failure never stops the applicant
 // from continuing, same rationale as lead capture (requireLead above).
+// "Describe your business activity" goes into Company.BusinessNature,
+// varchar(255) — trimmed so a long description can't fail the Company save.
+const BUSINESS_NATURE_MAX = 255;
+const businessNatureOf = (A) =>
+  A.activityDesc ? String(A.activityDesc).trim().slice(0, BUSINESS_NATURE_MAX) : A.activityDesc;
+
 // Company/Business name to register under — each flow's own field, since
 // only `newco` asks it via the name-check step (nc_target/name1). Falls back
 // to that same pair for any flow that doesn't declare companyNameFor, so
@@ -317,7 +323,7 @@ function runCustomerCompanySync(state, A, bump, flow) {
       // null, same as ServiceID/StateID fields those flows don't collect.
       constitutionCategory: A.businessType,
       sector: A.activity,
-      businessNature: A.activityDesc,
+      businessNature: businessNatureOf(A),
       // AI Business Objective & NIC Code step (newco only).
       nicCode: A.br_nicCode,
       businessObjective: A.br_objective,
@@ -360,7 +366,7 @@ function companyColumnsFor(flow, A, leadContact) {
     BusinessName: resolveCompanyName(flow, A),
     ConstitutionCategory: A.businessType,
     Sector: A.activity,
-    BusinessNature: A.activityDesc,
+    BusinessNature: businessNatureOf(A),
     NICCode: A.br_nicCode,
     BusinessObjective: A.br_objective,
     Country: addr.country,
