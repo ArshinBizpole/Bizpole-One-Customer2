@@ -286,6 +286,13 @@ const ServiceCard = ({ service, onLearnMore, isSelected, onSelect, price: fetche
                       setShowSigninModal(true);
                       return;
                     }
+                    // No company selected yet (header shows "Select Company") — same as
+                    // ServiceDetails: collect their details through the Start New Company
+                    // flow instead of posting a quote with a null CompanyID.
+                    if (!getSecureItem("selectedCompany")?.CompanyID) {
+                      goToNewCustomerFlow(navigate, [service], stateName);
+                      return;
+                    }
                     setRequestingQuote(true);
                     try {
                       const user = getSecureItem("user");
@@ -324,7 +331,7 @@ const ServiceCard = ({ service, onLearnMore, isSelected, onSelect, price: fetche
                       const gstAmount = calcGstAmount(professionalFee, vendorFee, gstEligible);
                       const { cgst, sgst, igst } = splitGst(gstAmount, franchiseeState, stateName);
                       const total = professionalFee + vendorFee + govtFee + contractorFee - discount + gstAmount;
-                      const advanceAmount = Math.ceil(total * 0.3);
+                      const advanceAmount = Math.ceil(total * 0.25);
 
                       const serviceDetails = [
                         {
@@ -1008,6 +1015,13 @@ const Services = ({ embedded = false, initialServiceId = null }) => {
                             if (!token) {
                               setSigninService(null);
                               setShowSigninModal(true);
+                              return;
+                            }
+                            // No company selected yet — start the new-company flow instead.
+                            if (!getSecureItem("selectedCompany")?.CompanyID) {
+                              const selected = selectedServices.map((sid) =>
+                                services.find((s) => s.ServiceID === sid) || { ServiceID: sid, ...cart[sid] });
+                              goToNewCustomerFlow(navigate, selected, selectedStateName);
                               return;
                             }
                             setProceedingToQuote(true);

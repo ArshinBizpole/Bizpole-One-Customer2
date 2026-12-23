@@ -81,6 +81,11 @@ export const upsertQuote = async (plan) => {
     }
 
     console.log("FINAL CompanyID:", SelectedCompany?.CompanyID);
+    // Quote.CompanyID is NOT NULL — fail here with a clear message instead of a
+    // raw "Column 'CompanyID' cannot be null" from the server.
+    if (!SelectedCompany?.CompanyID) {
+      throw new Error("Please select or add a company before requesting a quote.");
+    }
 
     // 4) Build payload - Check if it's individual or package quote
     const isIndividual = plan.IsIndividual === 1;
@@ -148,7 +153,7 @@ export const upsertQuote = async (plan) => {
         const gstAmount = calcGstAmount(professionalFee, vendorFee, gstEligible);
         const { cgst, sgst, igst } = splitGst(gstAmount, franchiseeState, buyerState);
         const total = professionalFee + vendorFee + govtFee + gstAmount;
-        const advanceAmount = Math.ceil(total * 0.3);
+        const advanceAmount = Math.ceil(total * 0.25);
 
         return {
           ServiceID: s.ServiceID,

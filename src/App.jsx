@@ -100,6 +100,15 @@ import AssociateInvoices from "./pages/associate/AssociateInvoices";
 import ExploreServices from "./pages/associate/ExploreServices";
 import AssociateReferrals from "./pages/associate/AssociateReferrals";
 
+// Quote proposal link (port of the admin /quotes/saved-preview flow)
+import QuoteSavedPreview from "./components/quoteProposal/QuoteSavedPreview";
+import QuoteStatusPage from "./components/quoteProposal/Statuspage";
+import QuotePaymentSuccess from "./components/quoteProposal/PaymentSuccess";
+import QuotePaymentFailed from "./components/quoteProposal/PaymentFailed";
+import OrderPayLink from "./pages/orderPay/OrderPayLink";
+import FeedbackPage from "./pages/feedback/FeedbackPage";
+import ServiceFormlink from "./components/serviceFormLink/ServiceFormlink";
+
 // Referral & Affiliate Programme (public + affiliate portal)
 import ReferralLanding from "./pages/ReferralLanding";
 import AffiliateLanding from "./pages/affiliate/AffiliateLanding";
@@ -107,6 +116,15 @@ import AffiliateLayout from "./pages/affiliate/AffiliateLayout";
 import AffiliateDashboard from "./pages/affiliate/AffiliateDashboard";
 import { applyPageMeta } from "./utils/pageTitles";
 import { trackEvent } from "./utils/analytics";
+
+// Static pages in public/<slug>/ are served by the host on a full page load; a client-side
+// <Link> would otherwise render nothing (or a stale React page) for that path.
+function StaticPageRedirect({ to }) {
+  useEffect(() => {
+    window.location.replace(to + window.location.search + window.location.hash);
+  }, [to]);
+  return null;
+}
 
 function App() {
   const location = useLocation();
@@ -153,6 +171,12 @@ function App() {
     "/dashboard",
     "/r/",
     "/affiliate/dashboard",
+    // Quote proposal pages carry their own Bizpole header
+    "/quotes/",
+    "/status-page",
+    "/payment-success",
+    "/payment-failed",
+    "/order-pay/",
 
     "/partner-privacy-policy",
     "/partner-terms-and-conditions",
@@ -201,6 +225,8 @@ function App() {
           <Route path="/services/:id" element={<ServiceDetails />} />
           <Route path="/products" element={<ProductList />} />
           <Route path="/partners" element={<Partners />} />
+          {/* General trademark search = React page. Only the ads landing copy
+              (/trademark-search/meta) is static: public/trademark-search/meta/index.html */}
           <Route path="/trademark-search" element={<TrademarkSearch />} />
           <Route path="/startbusiness/apply" element={<NewCompanyFlow />} />
           <Route path="/startbusiness/about" element={<Tellabout />} />
@@ -218,6 +244,19 @@ function App() {
           <Route path="/partner-terms-and-conditions" element={<AssociateTermsAndConditions />} />
           <Route path="/partner-referral-conduct-policy" element={<AssociateReferralConductPolicy />} />
           <Route path="/partner-cancellation-refund-policy" element={<AssociateCancellationRefundPolicy />} />
+
+          {/* Quote proposal link: cover, quotation, service pages, terms,
+              approve / OTP / pay, and the outcome pages */}
+          <Route path="/quotes/saved-preview/:encrypted" element={<QuoteSavedPreview />} />
+          <Route path="/status-page" element={<QuoteStatusPage />} />
+          <Route path="/payment-success" element={<QuotePaymentSuccess />} />
+          <Route path="/payment-failed" element={<QuotePaymentFailed />} />
+          {/* Shareable order balance-payment link (server builds it from FRONTEND_URL) */}
+          <Route path="/order-pay/:token" element={<OrderPayLink />} />
+          {/* Customer feedback link (server builds it: <customer site>/feedback/<token>) */}
+          <Route path="/feedback/:token" element={<div className="crm-port"><FeedbackPage /></div>} />
+          {/* Service form link staff send to the client (CRM Copy Link / Send link) */}
+          <Route path="/serviceformlink/:serviceId" element={<div className="crm-port"><ServiceFormlink /></div>} />
 
           {/* Referral & Affiliate Programme */}
           <Route path="/r/:code" element={<ReferralLanding />} />

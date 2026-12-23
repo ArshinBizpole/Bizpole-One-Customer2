@@ -11,6 +11,20 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Meta Pixel (site-wide PageView): the shared loader public/lp/meta-pixel.js —
+         ID from VITE_META_PIXEL_ID, live site only (?pixel_test=1 elsewhere), no
+         automatic click / route-change events. Kept OFF where the URL can carry an
+         access token or private data (report links, WhatsApp login, signed-in areas):
+         the pixel sends the page URL to Meta. -->
+    <script>
+      (function () {
+        if (/^\/(trademark-report|wa-login|dashboard|profile|affiliate\/dashboard|associate|checking)(\/|$)/i.test(location.pathname)) return;
+        window.bpPixelFirstUrl = location.href;
+        var s = document.createElement("script");
+        s.src = "/lp/meta-pixel.js"; s.async = true;
+        document.head.appendChild(s);
+      })();
+    </script>
     <!-- Home-page defaults; each route replaces title / description / canonical /
          og:* via src/utils/pageTitles.js. -->
     <title>Business Registration, GST &amp; Trademark Online in India | Bizpole</title>
