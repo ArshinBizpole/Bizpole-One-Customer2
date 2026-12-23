@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, ChevronDown, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import locationData from "../../utils/statesAndDistricts.json";
 import AssociateApi from "../../api/AssociateApi";
-import { getSecureItem, setSecureItem } from "../../utils/secureStorage";
+import { setSecureItem } from "../../utils/secureStorage";
 import { notifyTokenSet } from "../../utils/authSession";
 import { useNavigate } from "react-router-dom";
 import Select from "react-select";
@@ -67,6 +67,35 @@ const PartnerSignupModal = ({ isOpen, onClose, onSwitchToLogin }) => {
     const [otpSentInfo, setOtpSentInfo] = useState(null);
     const [timer, setTimer] = useState(30);
     const [isVerifying, setIsVerifying] = useState(false);
+    // Employee referral code — from a /partners?ref= link or typed in.
+    // Optional: a wrong code never blocks sign-up (the server falls back).
+    const [refCode, setRefCode] = useState("");
+    const [refFromLink, setRefFromLink] = useState(false);
+    const [refCheck, setRefCheck] = useState({ status: "idle", name: null, code: "" });
+
+    const checkRefCode = async (raw) => {
+        const code = (raw || "").trim();
+        if (!code) { setRefCheck({ status: "idle", name: null, code: "" }); return; }
+        if (refCheck.code === code && refCheck.status !== "idle") return;
+        setRefCheck({ status: "checking", name: null, code });
+        try {
+            const res = await AssociateApi.getReferrerByCode(code);
+            setRefCheck({ status: res.valid ? "valid" : "invalid", name: res.name || null, code });
+        } catch {
+            setRefCheck({ status: "idle", name: null, code: "" }); // network issue: say nothing
+        }
+    };
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const saved = sessionStorage.getItem("associateRefCode") || "";
+        if (saved) {
+            setRefCode(saved);
+            setRefFromLink(true);
+            checkRefCode(saved);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen]);
 
     useEffect(() => {
         let interval;
@@ -163,7 +192,6 @@ const PartnerSignupModal = ({ isOpen, onClose, onSwitchToLogin }) => {
         if (!validateStep1()) return;
         setIsSubmitting(true);
         try {
-            const userObj = getSecureItem("partnerUser") || {};
             const fullAddress = [
                 formData.addressLine1?.trim(),
                 formData.addressLine2?.trim(),
@@ -181,15 +209,15 @@ const PartnerSignupModal = ({ isOpen, onClose, onSwitchToLogin }) => {
                 State: formData.state,
                 District: formData.district,
                 PreferredLanguage: formData.language,
-                CreatedBy: userObj.EmployeeID || null,
-                EmployeeID: userObj.EmployeeID || null,
-                FranchiseeID: userObj.FranchiseeID || null,
                 Profession: formData.profession,
             };
+            // Owner comes only from the referral code; the server ignores ids sent here.
+            if (refCode.trim()) payload.EmployeeCode = refCode.trim();
 
             const response = await AssociateApi.createAssociate(payload);
 
             if (response.success) {
+                sessionStorage.removeItem("associateRefCode"); // used up
                 setCreatedAssociateId(response.data.AssociateID);
                 try {
                     setOtpSentInfo(await AssociateApi.requestAssociateEmailOtp(formData.email));
@@ -329,6 +357,9 @@ const PartnerSignupModal = ({ isOpen, onClose, onSwitchToLogin }) => {
                     profession: "",
                 });
                 setKycFiles({ pan: null, aadhaar: null, gst: null });
+                setRefCode("");
+                setRefFromLink(false);
+                setRefCheck({ status: "idle", name: null, code: "" });
             }, 2000);
         } catch (error) {
             console.error("KYC upload error:", error);
@@ -563,6 +594,44 @@ const PartnerSignupModal = ({ isOpen, onClose, onSwitchToLogin }) => {
                                             className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.country ? 'border-red-400' : 'border-gray-200'} focus:outline-none focus:ring-2 focus:ring-yellow-100 placeholder:text-gray-300 transition-all`}
                                         />
                                         {errors.country && <span className="text-xs text-red-500">{errors.country}</span>}
+                                    </div>
+
+                                    {/* Employee referral code (optional) */}
+                                    <div className="flex flex-col gap-1.5">
+                                        <label htmlFor="refCode" className="text-xs font-semibold text-gray-600 flex items-center gap-1.5">
+                                            {/* id badge icon */}
+                                            <svg className="w-3.5 h-3.5 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="11" r="2" /><path d="M15 10h2M15 14h2M6 16c.5-1.5 1.6-2 3-2s2.5.5 3 2" /></svg>
+                                            Employee Code (if referred)
+                                        </label>
+                                        <input
+                                            id="refCode"
+                                            type="text"
+                                            name="refCode"
+                                            maxLength={30}
+                                            value={refCode}
+                                            readOnly={refFromLink}
+                                            onChange={(e) => {
+                                                const v = e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+                                                setRefCode(v);
+                                                if (refCheck.status !== "idle") setRefCheck({ status: "idle", name: null, code: "" });
+                                            }}
+                                            onBlur={() => checkRefCode(refCode)}
+                                            placeholder="e.g. EMP0123"
+                                            aria-describedby="refCode-status"
+                                            className={`w-full px-3 py-2.5 text-sm rounded-lg border ${refCheck.status === "invalid" ? 'border-red-400' : 'border-gray-200'} ${refFromLink ? 'bg-gray-50 text-gray-700' : ''} focus:outline-none focus:ring-2 focus:ring-yellow-100 placeholder:text-gray-300 transition-all`}
+                                        />
+                                        <span id="refCode-status" aria-live="polite" className="text-xs">
+                                            {refCheck.status === "checking" && <span className="text-gray-400">Checking code…</span>}
+                                            {refCheck.status === "valid" && <span className="text-green-600">Referred by: {refCheck.name}</span>}
+                                            {refCheck.status === "invalid" && (
+                                                <span className="text-red-500">
+                                                    Invalid employee code. You can still sign up
+                                                    {refFromLink && (
+                                                        <> — <button type="button" className="underline" onClick={() => { setRefFromLink(false); setRefCode(""); setRefCheck({ status: "idle", name: null, code: "" }); sessionStorage.removeItem("associateRefCode"); }}>clear it</button></>
+                                                    )}
+                                                </span>
+                                            )}
+                                        </span>
                                     </div>
 
                                     {/* Address Line 1 – full width */}
