@@ -1,47 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ArrowUpRight } from "lucide-react";
-import { getProducts } from "../api/Products";
+import { useProducts } from "../hooks/useProducts";
 
 // Navbar "Product" menu. Same data as the old /products page (admin-managed
 // via /getproducts), shown as a dropdown instead of a separate page.
-
-const toBase64 = (bytes) => {
-  let s = "";
-  const arr = new Uint8Array(bytes);
-  for (let i = 0; i < arr.byteLength; i++) s += String.fromCharCode(arr[i]);
-  return window.btoa(s);
-};
-
-const normalise = (p) => {
-  const name = p.name || p.ProductName || "";
-  return {
-    id: p.id || p.ProductID || name,
-    name,
-    desc: p.description || p.Description || "",
-    // Same Journl override the products page used.
-    link: /journl/i.test(name) ? "https://www.getjournl.com/" : p.url || p.link || p.product_url || p.ProductUrl || "",
-    icon: Array.isArray(p.icon_url?.data) ? `data:image/png;base64,${toBase64(p.icon_url.data)}` : p.image || "",
-  };
-};
-
-// Loaded once per page session and shared by the desktop + mobile menus.
-let cache = null;
-const useProducts = (enabled) => {
-  const [state, setState] = useState(cache ? { items: cache, loading: false } : { items: [], loading: true });
-  useEffect(() => {
-    if (!enabled || cache) return;
-    let alive = true;
-    getProducts()
-      .then((data) => {
-        cache = (data?.products || data || []).map(normalise).filter((p) => p.name);
-        if (alive) setState({ items: cache, loading: false });
-      })
-      .catch(() => alive && setState({ items: [], loading: false }));
-    return () => { alive = false; };
-  }, [enabled]);
-  return state;
-};
 
 const ProductRow = ({ p, compact = false }) => {
   const Tag = p.link ? "a" : "div";

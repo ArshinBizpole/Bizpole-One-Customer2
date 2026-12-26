@@ -5,6 +5,7 @@ import { FaBars, FaTimes } from "react-icons/fa";
 import SigninModal from "./Modals/SigninModal";
 import ProfileMenu from "./ProfileMenu";
 import { ProductsDropdown, ProductsMobileList } from "./ProductsDropdown";
+import OfferBar from "./landing/OfferBar";
 
 export default function Navbar() {
   const navigate = useNavigate();
@@ -20,7 +21,8 @@ export default function Navbar() {
     { label: "Product", dropdown: true },
     { label: "Bizpole One", path: "/bizpoleone", isNew: true },
     { label: "Partners", path: "/partners" },
-    { label: "Trademark Search", path: "/trademark-search" },
+    // The group companies: the Bizpole Suite section on the home page.
+    { label: "Companies", path: "/#bizpole-suite" },
   ];
 
   // Auto-open Signin Modal
@@ -69,8 +71,14 @@ export default function Navbar() {
   // they are resolved server-side into a scan token; nothing is copied into PartnerID.
 
   const handleNavigate = (path) => {
-    navigate(path);
     setMobileMenuOpen(false);
+    const [pathname, hash] = path.split("#");
+    // Already on that page: just scroll. Otherwise Home scrolls on arrival.
+    if (hash && location.pathname === (pathname || "/")) {
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth" });
+      return;
+    }
+    navigate(path);
   };
 
   // The Bizpole One page's hero shape runs up behind the nav, so the nav floats
@@ -79,6 +87,9 @@ export default function Navbar() {
 
   return (
     <>
+      {/* Launch offer strip: home page only */}
+      {location.pathname === "/" && <OfferBar />}
+
       {/* NAVBAR */}
       <nav className={`${isBizpoleOnePage ? "absolute top-0 left-0 right-0" : "relative"} z-50 w-full bg-transparent`}>
         <div className="h-20 lg:h-24 px-4 sm:px-6 lg:px-10 flex items-center justify-between gap-4">
@@ -173,23 +184,22 @@ export default function Navbar() {
             ) : (
               <>
                 {/* Sign In */}
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <button
+                  type="button"
                   onClick={() => setShowSignin(true)}
-                  className="px-5 py-2.5 rounded-full text-sm xl:text-base font-medium text-gray-700 hover:text-black"
+                  className="px-3 py-2.5 text-[13px] font-semibold text-[#1a1a1a] hover:text-black"
                 >
                   Sign In
-                </motion.button>
+                </button>
 
                 {/* CTA */}
                 <motion.button
-                  whileHover={{ scale: 1.07 }}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => navigate("/startbusiness")}
-                  className="px-5 xl:px-7 py-2.5 xl:py-3 rounded-full bg-gradient-to-r from-yellow-400 to-yellow-500 text-black text-sm xl:text-base font-semibold shadow-lg"
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => navigate("/contact")}
+                  className="px-5 xl:px-6 py-2.5 xl:py-3 rounded-full bg-[#F5C518] text-[#1a1a1a] text-[12px] xl:text-[13px] font-bold uppercase tracking-wide shadow-[0_6px_16px_-6px_rgba(245,197,24,0.8)]"
                 >
-                  Get Started Business
+                  Get Free Consultation
                 </motion.button>
               </>
             )}
@@ -257,10 +267,10 @@ export default function Navbar() {
                     </button>
 
                     <button
-                      onClick={() => navigate("/startbusiness")}
-                      className="w-full py-3 rounded-full bg-yellow-400 font-semibold"
+                      onClick={() => { setMobileMenuOpen(false); navigate("/contact"); }}
+                      className="w-full py-3 rounded-full bg-[#F5C518] font-bold uppercase tracking-wide text-[#1a1a1a]"
                     >
-                      Get Started
+                      Get Free Consultation
                     </button>
                   </>
                 )}
