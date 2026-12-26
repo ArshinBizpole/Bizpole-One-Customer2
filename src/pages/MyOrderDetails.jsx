@@ -3,9 +3,11 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import CryptoJS from 'crypto-js';
 import { getInvoiceDetails } from '../api/Companyinvoice';
 import { initPayment, getOrdersByCompanyId, getCompanyIdFromStorage } from '../api/Orders/Order';
-import { toast, ToastContainer } from 'react-toastify';
+import { ToastContainer } from 'react-toastify';
+import PaymentNoticeDialog from '../components/PaymentNoticeDialog';
 import 'react-toastify/dist/ReactToastify.css';
 import { getSecureItem } from '../utils/secureStorage';
+import { usePaymentInProgress, fmtWait } from '../utils/paymentInProgress';
 import {
   getOrderStatusLabel as customerOrderStatusLabel,
   toCustomerOrderStatus,
@@ -247,9 +249,23 @@ const MyOrderDetails = () => {
   // True while a payment link is being created — blocks repeat clicks, which
   // used to fire several links at once and let the same balance be paid twice.
   const [paying, setPaying] = useState(false);
+  const [alreadyPaidMessage, setAlreadyPaidMessage] = useState(null);
+  // Pay Balance problems are a popup: { tone: 'error' | 'wait', title, message }.
+  const [payNotice, setPayNotice] = useState(null);
+  // Pay held for ~3 min after a checkout opens; another person's open checkout
+  // shows "already in progress" (utils/paymentInProgress.js). The server decides.
+  const payHold = usePaymentInProgress(Number(order?.QuoteID) || null);
+  const payBlocked = paying || payHold.holdLeft > 0;
+  const payLabel = paying
+    ? 'Processing...'
+    : payHold.holdLeft > 0
+      ? `Payment in progress – check your UPI app (${fmtWait(payHold.holdLeft)})`
+      : payHold.othersPaying
+        ? 'Payment in progress – check again'
+        : 'Pay Balance';
 
   const handlePayBalance = async (orderObj, pendingAmount) => {
-    if (paying) return;
+    if (payBlocked) return;
     setPaying(true);
     try {
       // The order object doesn't carry customer contact fields — the payer here is
@@ -284,12 +300,29 @@ const MyOrderDetails = () => {
       };
       const response = await initPayment(payload);
       if (response.success && response.paymentUrl) {
+        payHold.startedHere();
         window.open(response.paymentUrl, '_blank', 'noopener,noreferrer');
       }
     } catch (error) {
       console.error('Pay balance error:', error);
+      // A payment for this order is already received / in progress (server checked Easebuzz)
+      if (error?.response?.data?.code === 'PAYMENT_ALREADY_RECEIVED') {
+        setAlreadyPaidMessage(error.response.data.message || '');
+        return;
+      }
+      const code = error?.response?.data?.code;
+      const message = error?.response?.data?.message;
+      if (code === 'PAYMENT_IN_PROGRESS' || code === 'PAYMENT_STATUS_UNKNOWN') {
+        payHold.refresh();
+        setPayNotice({
+          tone: 'wait',
+          title: 'A payment for this order is already in progress',
+          message: message || "Someone has started paying this order. Please don't pay again unless they couldn't complete it.",
+        });
+        return;
+      }
       // e.g. "This order is already fully paid" from the server's overpayment guard
-      toast.error(error?.response?.data?.message || 'Could not start the payment. Please try again.');
+      setPayNotice({ tone: 'error', title: 'Payment', message: message || 'Could not start the payment. Please try again.' });
     } finally {
       setPaying(false);
     }
@@ -550,11 +583,12 @@ const MyOrderDetails = () => {
                 {hasPendingAmount && (
                   <button
                     onClick={() => handlePayBalance(order, totalPendingAmount)}
-                    disabled={paying}
+                    disabled={payBlocked}
+                    title={payHold.othersPaying ? 'A payment for this order is already in progress' : undefined}
                     className="flex items-center justify-center gap-2 border border-gray-200 bg-white text-gray-700 px-6 py-2.5 rounded-full text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <CreditCard className="w-4 h-4" />
-                    {paying ? 'Processing...' : 'Pay Balance'}
+                    {payLabel}
                   </button>
                 )}
               </div>
@@ -572,6 +606,20 @@ const MyOrderDetails = () => {
       className="min-h-screen p-4 md:p-8 bg-gray-50/50"
     >
       <ToastContainer position="top-right" autoClose={3000} />
+      <PaymentNoticeDialog
+        open={alreadyPaidMessage !== null}
+        tone="paid"
+        message={alreadyPaidMessage || 'A payment for this order has already been received. No new payment is needed.'}
+        note="Please don't pay again."
+        onClose={() => setAlreadyPaidMessage(null)}
+      />
+      <PaymentNoticeDialog
+        open={payNotice !== null}
+        tone={payNotice?.tone}
+        title={payNotice?.title}
+        message={payNotice?.message}
+        onClose={() => setPayNotice(null)}
+      />
       <div className="max-w-5xl mx-auto">
 
         {/* Header */}
@@ -822,10 +870,11 @@ const MyOrderDetails = () => {
                     whileTap={{ scale: 0.98 }}
                     className="w-full flex items-center justify-center gap-2 border border-gray-200 text-gray-700 px-6 py-2.5 rounded-full text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                     onClick={() => handlePayBalance(order, totalPendingAmount)}
-                    disabled={paying}
+                    disabled={payBlocked}
+                    title={payHold.othersPaying ? 'A payment for this order is already in progress' : undefined}
                   >
                     <CreditCard className="w-4 h-4" />
-                    {paying ? 'Processing...' : 'Pay Balance'}
+                    {payLabel}
                   </motion.button>
                 ) : (
                   <motion.button

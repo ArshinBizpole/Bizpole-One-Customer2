@@ -117,6 +117,17 @@ const Partners = () => {
         AOS.init({ duration: 900, once: true });
     }, []);
 
+    // Employee referral link: /partners?ref=EMP0123 → keep the code for the
+    // sign-up form (survives moving around the site) and open the form.
+    useEffect(() => {
+        const ref = new URLSearchParams(window.location.search).get("ref");
+        const code = (ref || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+        if (code) {
+            sessionStorage.setItem("associateRefCode", code);
+            setIsSignupModalOpen(true);
+        }
+    }, []);
+
     const openSignup = () => setIsSignupModalOpen(true);
 
     return (

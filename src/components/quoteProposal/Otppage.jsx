@@ -5,6 +5,14 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { allocatePayment } from "../../utils/allocatePayment";
 import { CheckCircle, Clock, CreditCard, ExternalLink, } from "lucide-react";
 import { motion } from "framer-motion";
+import PaymentNoticeDialog from "../PaymentNoticeDialog";
+import { usePaymentInProgress, ownHoldSecondsLeft, fetchCheckoutStatus, fmtWait } from "../../utils/paymentInProgress";
+
+// Codes POST /initiate answers with when it refuses a new checkout because a
+// payment on this quote is already received / in progress / could not be
+// checked (server: utils/gatewayPaymentGuard.js).
+const GUARD_CODES = ["PAYMENT_ALREADY_RECEIVED", "PAYMENT_IN_PROGRESS", "PAYMENT_STATUS_UNKNOWN"];
+const isGuardCode = (code) => GUARD_CODES.includes(code);
 // The advance must be worked out on what THIS quote actually charges — the
 // customer approved the quote, not the price master. The bulk price-master
 // lookup (per state + service) can differ from the quote (a website
@@ -117,6 +125,62 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
     const inputsRef = useRef([]);
     const [allocationResult, setAllocationResult] = useState(null);
     const [paymentUrl, setPaymentUrl] = useState(null);
+    // "Payment in progress": held ~3 min after this browser opens a checkout,
+    // and shown while a checkout is open elsewhere (utils/paymentInProgress.js).
+    const hold = usePaymentInProgress(quoteId ? Number(quoteId) : null);
+    const lastPayloadRef = useRef(null);
+    const [checkingPayment, setCheckingPayment] = useState(false);
+    const [guardMessage, setGuardMessage] = useState(null);
+    const [alreadyPaid, setAlreadyPaid] = useState(false);
+    const [showAlreadyPaid, setShowAlreadyPaid] = useState(false);
+    // POST /initiate: the server asks Easebuzz about an open checkout before it
+    // starts a new one, and refuses with a guard code when a payment is paid /
+    // in progress. openNow = the customer tapped Proceed: open it straight away.
+    const runInitiate = async (payload, openNow = false) => {
+        if (!payload)
+            return;
+        setCheckingPayment(true);
+        setError("");
+        try {
+            // A retry is a new checkout: it needs its own txnid (the server retires
+            // the customer's previous unpaid link when a new one starts).
+            const body = openNow ? { ...payload, txnid: `Q${quoteId}_${Date.now()}` } : payload;
+            if (openNow)
+                lastPayloadRef.current = body;
+            const res = await initiatePayment(body);
+            if (res && res.paymentUrl) {
+                setGuardMessage(null);
+                setPaymentUrl(res.paymentUrl);
+                if (openNow) {
+                    paymentOpenedRef.current = true;
+                    hold.startedHere();
+                    // Same tab: after an await, phones block window.open as a pop-up.
+                    // The hold is in localStorage, so coming back still shows it.
+                    window.location.assign(res.paymentUrl);
+                }
+            }
+            else if (res && isGuardCode(res.code)) {
+                setGuardMessage(res.message || null);
+                if (res.code === "PAYMENT_ALREADY_RECEIVED") {
+                    setAlreadyPaid(true);
+                    setShowAlreadyPaid(true);
+                }
+                else {
+                    hold.refresh();
+                    setShowWait(true);
+                }
+            }
+            else {
+                console.error('Payment URL missing in response:', res);
+                setError(res?.message || "Could not start the payment. Please try again.");
+            }
+        }
+        catch (err) {
+            console.error('initiatePayment error:', err);
+            setError("We couldn't reach the payment gateway. Tap Proceed to Payment to try again.");
+        }
+        setCheckingPayment(false);
+    };
     const [isHovered, setIsHovered] = useState(false);
     const [timer, setTimer] = useState(30);
     const [canResend, setCanResend] = useState(false);
@@ -487,6 +551,11 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                             };
                         });
                     }
+                    if (servicePayment.length === 0) {
+                        // Prices and the advance split do not line up: say so instead of
+                        // leaving the Pay button with nothing to send.
+                        setError("The services on this quote do not match their prices. Please contact us to update the quote.");
+                    }
                     if (servicePayment.length > 0) {
                         // If isIndividual is 0 and reccaringdata is present, use initiateAutoDebitMandate
                         if (isIndividual === 0 && reccaringdata && reccaringdata.startDate && reccaringdata.endDate && reccaringdata.frequency === "monthly") {
@@ -513,20 +582,20 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                             };
                             console.log('Payment Payload:', paymentPayload);
                             if (ismanual !== 1) {
-                                initiatePayment(paymentPayload)
-                                    .then(res => {
-                                    console.log('initiatePayment result:', res);
-                                    if (res && res.paymentUrl) {
-                                        setPaymentUrl(res.paymentUrl);
-                                        console.log('Payment URL:', res.paymentUrl);
+                                lastPayloadRef.current = paymentPayload;
+                                // The quote link may be open on several phones: if a checkout is
+                                // already open (here or elsewhere), show "payment in progress"
+                                // instead of opening another one (utils/paymentInProgress.js).
+                                (async () => {
+                                    if (ownHoldSecondsLeft(quoteId) > 0)
+                                        return;
+                                    const st = await fetchCheckoutStatus(quoteId);
+                                    if (st.open) {
+                                        hold.refresh();
+                                        return;
                                     }
-                                    else {
-                                        console.error('Payment URL missing in response:', res);
-                                    }
-                                })
-                                    .catch(err => {
-                                    console.error('initiatePayment error:', err);
-                                });
+                                    runInitiate(paymentPayload);
+                                })();
                             }
                             else {
                                 console.log('ismanual is 1, skipping initiatePayment API call.');
@@ -536,9 +605,15 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
                 }, 0);
             }
             catch (e) {
+                console.error('allocatePayment error:', e);
                 setAllocationResult(null);
+                setError("Could not work out the advance for this quote. Please contact us.");
             }
             console.log('Advance Amount (quote advance):', adv);
+        }
+        else if (bulkApproveData) {
+            // The price lookup came back empty: nothing to pay against.
+            setError("We could not load the prices for this quote. Please reload the page or contact us.");
         }
     }, [bulkApproveData]);
     console.log("Allocation Result:", allocationResult);
@@ -552,6 +627,7 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
             setPaymentLoading(true);
             window.open(paymentUrl, '_blank', 'noopener,noreferrer');
             paymentOpenedRef.current = true;
+            hold.startedHere();
             setTimeout(() => {
                 setPaymentLoading(false);
                 // Redirect back to the saved-preview page (current location)
@@ -598,9 +674,35 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
         }
         setLoading(false);
     };
+    // Messages are popups, not red/amber text. An error stays in `error` (the
+    // page logic reads it); closing its popup only hides it until it changes.
+    const [errorDismissed, setErrorDismissed] = useState(null);
+    useEffect(() => {
+        if (!error)
+            setErrorDismissed(null);
+    }, [error]);
+    // "Payment in progress" popup: on a guard refusal, and whenever a hold
+    // starts here or someone else's checkout is found (also on page open).
+    const [showWait, setShowWait] = useState(false);
+    const holdActive = hold.holdLeft > 0 || hold.othersPaying;
+    const prevHoldActiveRef = useRef(false);
+    useEffect(() => {
+        if (holdActive && !prevHoldActiveRef.current)
+            setShowWait(true);
+        prevHoldActiveRef.current = holdActive;
+    }, [holdActive]);
+    // OTP ran out while the OTP screen is open (a lockout message wins).
+    const prevExpiryRef = useRef(expirySeconds);
+    useEffect(() => {
+        if (prevExpiryRef.current > 0 && expirySeconds <= 0 && !approved && !skipOtp)
+            setError((prev) => prev || "OTP expired. Please request a new one.");
+        prevExpiryRef.current = expirySeconds;
+    }, [expirySeconds]);
+    const errorPopup = (title) => (<PaymentNoticeDialog open={!!error && error !== errorDismissed} tone="error" title={title} message={error} onClose={() => setErrorDismissed(error)}/>);
     if (skipOtp && !approved) {
-        return (<div className={`p-8 text-center ${error ? "text-red-500" : "text-blue-500"}`}>
-        {error || "Loading payment details..."}
+        return (<div className="p-8 text-center text-gray-500">
+        {errorPopup("Payment")}
+        {error ? "Payment details are not available right now." : "Loading payment details..."}
       </div>);
     }
     // Show thank you message after OTP submission
@@ -695,21 +797,46 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
               Proceed
               <ExternalLink className="w-4 h-4 ml-2"/>
             </button>
-            {error && (<p className="text-red-500 text-sm text-center mt-4">{error}</p>)}
+            {errorPopup("Payment")}
           </div>
         </div>
       </div>);
     }
     if (approved && ismanual !== 1) {
+        const canPay = hold.holdLeft <= 0 && !checkingPayment && !alreadyPaid;
         function handleManualRedirect(event) {
             event.preventDefault();
-            if (paymentUrl) {
+            if (!canPay)
+                return;
+            if (paymentUrl && !paymentOpenedRef.current) {
                 window.open(paymentUrl, '_blank', 'noopener,noreferrer');
+                paymentOpenedRef.current = true;
+                hold.startedHere();
+            }
+            else if (lastPayloadRef.current) {
+                // A checkout was opened before (here or elsewhere), or the server
+                // asked us to wait: ask the server again with a new checkout.
+                runInitiate(lastPayloadRef.current, true);
             }
             else {
-                setError("Payment URL is not available. Please try again later.");
+                // No payload yet: show a specific reason again (no advance, no
+                // prices, mismatch); otherwise the payment set-up is still running.
+                if (error)
+                    setErrorDismissed(null);
+                else
+                    setError("Payment details are still loading. Please try again in a moment.");
             }
         }
+        const inProgress = !alreadyPaid && (hold.holdLeft > 0 || hold.othersPaying || !!guardMessage);
+        const payLabel = alreadyPaid
+            ? "Payment received"
+            : checkingPayment
+                ? "Checking payment status…"
+                : hold.holdLeft > 0
+                    ? `Please wait ${fmtWait(hold.holdLeft)}`
+                    : inProgress
+                        ? "Check again"
+                        : "Proceed to Payment";
         return (<div className="min-h-screen  flex items-center justify-center p-4 sm:p-10">
       <div className="max-w-md w-full bg-white rounded-3xl shadow-2xl overflow-hidden">
         {/* Header Section */}
@@ -760,14 +887,21 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
               <p className="text-gray-500 text-sm">Please wait while we set up your payment</p>
             </div>)}
 
+          {/* Popups: already received / in progress (here or on another phone) / errors */}
+          <PaymentNoticeDialog open={showAlreadyPaid} tone="paid" message={guardMessage || "A payment for this order has already been received. No new payment is needed."} note="Please don't pay again." onClose={() => setShowAlreadyPaid(false)}/>
+          <PaymentNoticeDialog open={showWait && inProgress} tone="wait" title={hold.holdLeft > 0 ? "Payment in progress – check your UPI app" : "A payment for this order is already in progress"} message={guardMessage ||
+                (hold.holdLeft > 0
+                    ? "Approve the payment in your UPI / bank app. Please don't pay again."
+                    : "Someone has started paying this order. Please don't pay again unless they couldn't complete it.")} note={hold.holdLeft > 0 ? `You can check again in ${fmtWait(hold.holdLeft)}.` : undefined} onClose={() => setShowWait(false)}/>
+          {errorPopup("Payment")}
+
           {/* Action Buttons */}
           <div className="space-y-3">
-            <button onClick={handleManualRedirect} className="w-full bg-gradient-to-r from-yellow-100 to-yellow-200 hover:from-yellow-300 hover:to-yellow-400 text-black font-semibold py-4 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 hover:shadow-lg flex items-center justify-center">
+            <button onClick={handleManualRedirect} disabled={!canPay} className="w-full disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none bg-gradient-to-r from-yellow-100 to-yellow-200 hover:from-yellow-300 hover:to-yellow-400 text-black font-semibold py-4 px-6 rounded-xl transition-all duration-200 transform hover:scale-105 hover:shadow-lg flex items-center justify-center">
               <CreditCard className="w-5 h-5 mr-2"/>
-              Proceed to Payment
+              {payLabel}
               <ExternalLink className="w-4 h-4 ml-2"/>
             </button>
-            {error && (<p className="text-red-500 text-sm text-center">{error}</p>)}
 
             {/* <button
               onClick={handlePaymentComplete}
@@ -815,8 +949,8 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
       <motion.div className="bg-white shadow-xl rounded-2xl p-6 sm:p-8 w-full max-w-sm sm:max-w-md flex flex-col items-center" initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.4 }}>
         <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-2 text-center">OTP Verification</h2>
 
-        {/* Display error or result message */}
-        {error && (<p className="text-red-500 text-sm text-center mt-2">{error}</p>)}
+        {/* Errors are a popup; the result message stays inline */}
+        {errorPopup("OTP verification")}
         {result && (<p className="text-green-500 text-sm text-center mt-2">{result}</p>)}
 
         <p className="text-center text-gray-600 leading-relaxed text-sm sm:text-base">
@@ -841,9 +975,9 @@ const Otppage = ({ quoteId, services, mailQuoteCustomers, StateID, isIndividual,
 
         {/* OTP validity / lockout */}
         <motion.p className="text-sm sm:text-base text-center mt-3" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.7 }}>
-          {isLocked ? (<span className="text-red-500 font-medium">
+          {isLocked ? (<span className="text-gray-700 font-medium">
               Too many wrong attempts. Try again in <span className="font-mono">{formatMmSs(lockSeconds)}</span>
-            </span>) : isExpired ? (<span className="text-red-500 font-medium">OTP expired. Please request a new one.</span>) : (<span className="text-gray-600">
+            </span>) : isExpired ? (<span className="text-gray-700 font-medium">OTP expired. Please request a new one.</span>) : (<span className="text-gray-600">
               OTP valid for <span className="font-mono font-semibold">{formatMmSs(expirySeconds)}</span>
             </span>)}
         </motion.p>

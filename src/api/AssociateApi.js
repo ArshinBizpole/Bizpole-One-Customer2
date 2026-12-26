@@ -14,6 +14,15 @@ export const createAssociate = async (payload) => {
         throw error;
     }
 };
+/**
+ * Check an employee referral code at sign-up (public).
+ * @returns {Promise<{valid: boolean, name: string|null}>}
+ */
+export const getReferrerByCode = async (code) => {
+    const response = await axiosInstance.get(`/associate/referrer/${encodeURIComponent(code)}`);
+    return response.data?.data || { valid: false, name: null };
+};
+
 export const getAssociateById = async (id) => {
 
     console.log("checking......");
@@ -216,6 +225,7 @@ export const fetchReceiptByPayment = async (paymentId) => {
 export default {
     createAssociate,
     updateAssociate,
+    getReferrerByCode,
     listAssociates,
     requestAssociateEmailOtp,
     verifyAssociateEmailOtp,

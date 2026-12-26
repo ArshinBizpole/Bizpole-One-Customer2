@@ -12,6 +12,25 @@ export const getServiceTasks = async ({ serviceDetailsId, page = 1, limit = 10 }
     throw error;
   }
 };
+
+export const acceptCustomerServiceTask = async ({ assignmentTaskId, serviceDetailsId }) => {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/customer/service-task/accept`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ assignmentTaskId, serviceDetailsId }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw Object.assign(new Error(data.message || "Could not accept the task."), {
+      response: { data, status: response.status },
+    });
+  }
+  return data;
+};
 // Fetch company services by companyId
 import axiosInstance from "./axiosInstance";
 export const getCompanyServices = async (companyId) => {

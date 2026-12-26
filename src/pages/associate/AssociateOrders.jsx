@@ -3,9 +3,11 @@ import { Search, Filter, Loader2, X, RotateCcw, Calendar } from 'lucide-react';
 import { getSecureItem } from '../../utils/secureStorage';
 import { format, differenceInDays } from 'date-fns';
 import { initPayment, listOrders } from '../../api/Orders/Order';
+import { ownHoldSecondsLeft, markCheckoutStarted, fmtWait } from '../../utils/paymentInProgress';
 import { useNavigate } from 'react-router-dom';
 import { toCustomerOrderStatus } from '../../utils/orderStatus';
 import Pagination from '../../components/Pagination';
+import PaymentNoticeDialog from '../../components/PaymentNoticeDialog';
 
 const ORDER_STATUSES = [
     { value: 1, label: "Not Started" },
@@ -45,6 +47,9 @@ const DEFAULT_FILTERS = {
 
 const AssociateOrders = () => {
     const [orders, setOrders] = useState([]);
+    const [alreadyPaidMessage, setAlreadyPaidMessage] = useState(null);
+    // Pay problems are a popup: { tone: 'error' | 'wait', title, message }.
+    const [payNotice, setPayNotice] = useState(null);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
@@ -165,6 +170,17 @@ const AssociateOrders = () => {
     };
 
     const handlePayBalance = async (order) => {
+        // A checkout opened from this browser in the last ~3 min: don't open another.
+        const wait = ownHoldSecondsLeft(order.QuoteID);
+        if (wait > 0) {
+            setPayNotice({
+                tone: 'wait',
+                title: 'Payment in progress – check your UPI app',
+                message: "Approve the payment in your UPI / bank app. Please don't pay again.",
+                note: `You can try again in ${fmtWait(wait)}.`,
+            });
+            return;
+        }
         try {
             setPayingOrderId(order.OrderID);
             const servicePayment = (order.ServiceDetails || []).map((service) => ({
@@ -195,10 +211,23 @@ const AssociateOrders = () => {
             };
             const response = await initPayment(payload);
             if (response.success && response.paymentUrl) {
+                markCheckoutStarted(order.QuoteID);
                 window.open(response.paymentUrl, "_blank", "noopener,noreferrer");
             }
         } catch (error) {
             console.error("Payment Error:", error);
+            if (error?.response?.data?.code === "PAYMENT_ALREADY_RECEIVED") {
+                setAlreadyPaidMessage(error.response.data.message || "");
+                return;
+            }
+            // e.g. "A payment for this order is already being processed…" (server checked Easebuzz)
+            const code = error?.response?.data?.code;
+            const inProgress = code === "PAYMENT_IN_PROGRESS" || code === "PAYMENT_STATUS_UNKNOWN";
+            setPayNotice({
+                tone: inProgress ? 'wait' : 'error',
+                title: inProgress ? 'A payment for this order is already in progress' : 'Payment',
+                message: error?.response?.data?.message || "Could not start the payment. Please try again.",
+            });
         } finally {
             setPayingOrderId(null);
         }
@@ -210,6 +239,21 @@ const AssociateOrders = () => {
 
     return (
         <div style={{ padding: '28px 32px', background: '#F8F9FB', minHeight: '100vh', fontFamily: "'Inter','Segoe UI',sans-serif" }}>
+            <PaymentNoticeDialog
+                open={alreadyPaidMessage !== null}
+                tone="paid"
+                message={alreadyPaidMessage || "A payment for this order has already been received. No new payment is needed."}
+                note="Please don't pay again."
+                onClose={() => { setAlreadyPaidMessage(null); fetchOrders(); }}
+            />
+            <PaymentNoticeDialog
+                open={payNotice !== null}
+                tone={payNotice?.tone}
+                title={payNotice?.title}
+                message={payNotice?.message}
+                note={payNotice?.note}
+                onClose={() => setPayNotice(null)}
+            />
             {/* Header */}
             <div style={{ marginBottom: 20 }}>
                 <h1 style={{ fontSize: 22, fontWeight: 700, color: '#1A1D23', margin: 0 }}>Orders</h1>
