@@ -1,33 +1,38 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 
-import HeroSection from "../components/HeroSection";
-import BrandMarquee from "../components/BrandMarquee";
-import ServicePicker from "../components/ServicePicker";
 import { ScrollProgress } from "../components/Reveal";
-import GlobalStats from "../components/GlobalStats";
-import DashboardShowcase from "../components/DashboardShowcase";
-import Howwework from "./../components/Howwework";
-import FocusSection from "../components/FocusSection";
-import ProductsSection from "../components/ProductsSection";
-import ClientsSection from "../components/ClientsSection";
-import PaymentLogs from "../components/PaymentLogs";
-import CustomerSupport from "../components/CustomerSupport";
+import LandingHero from "../components/landing/LandingHero";
+import WhyBizpole from "../components/landing/WhyBizpole";
+import HowItWorks from "../components/landing/HowItWorks";
+import ClientStories from "../components/landing/ClientStories";
+import AppShowcase from "../components/landing/AppShowcase";
+import BusinessJourney from "../components/landing/BusinessJourney";
+import BizpoleSuite from "../components/landing/BizpoleSuite";
+import FinalCta from "../components/landing/FinalCta";
 
 export default function Home() {
+  const { hash } = useLocation();
+
+  // Navbar "Companies" → /#bizpole-suite from another page.
+  useEffect(() => {
+    if (!hash) return;
+    const t = setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth" }), 150);
+    return () => clearTimeout(t);
+  }, [hash]);
+
   return (
     <MotionConfig reducedMotion="user">
-    <ScrollProgress />
-    <HeroSection />
-    <BrandMarquee />
-    <ServicePicker />
-    <GlobalStats />
-    <DashboardShowcase />
-    <Howwework />
-    <FocusSection />
-    <ProductsSection />
-    <ClientsSection />
-    <PaymentLogs />
-    <CustomerSupport />
+      <ScrollProgress />
+      <LandingHero />
+      <WhyBizpole />
+      <HowItWorks />
+      <ClientStories />
+      <AppShowcase />
+      <BusinessJourney />
+      <BizpoleSuite />
+      <FinalCta />
     </MotionConfig>
   );
 }

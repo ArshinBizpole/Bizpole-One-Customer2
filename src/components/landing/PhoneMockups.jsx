@@ -1,14 +1,8 @@
-import { useRef } from "react";
-import { motion, useInView } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import { Rocket, RefreshCw } from "lucide-react";
-
-// "Stay Focused on Your Business Goals" (Figma landing page): three coded phone
-// mockups of the customer app (left) and the pitch (right).
-const PAGE_BG = "#f7f5f0";
+// Coded phone mockups of the Bizpole One app (moved from the old home
+// FocusSection): used by the home page app section.
 
 // Phone frame matching the design: black bezel, notch, 9:41 status bar.
-const Phone = ({ children, className = "", tall = false }) => (
+export const Phone = ({ children, className = "", tall = false }) => (
   <div className={`flex-none rounded-[30px] bg-[#1a1a1a] p-[5px] shadow-2xl ${tall ? "w-[176px] sm:w-[200px]" : "w-[150px] sm:w-[170px]"} ${className}`}>
     <div className={`relative rounded-[25px] bg-white overflow-hidden flex flex-col ${tall ? "h-[360px] sm:h-[410px]" : "h-[300px] sm:h-[345px]"}`}>
       <span className="absolute top-[6px] left-1/2 -translate-x-1/2 h-[14px] w-[56px] rounded-full bg-[#1a1a1a] z-20" />
@@ -29,7 +23,7 @@ const Logo = ({ size = "h-7 sm:h-8" }) => (
 );
 
 // Left: "Let's talk business!" — new vs existing company, yellow wave at the bottom.
-const StartScreen = () => (
+export const StartScreen = () => (
   <div className="relative flex-1 flex flex-col px-3 pt-4">
     <Logo />
     <div className="mt-4 text-[13px] sm:text-[14px] font-extrabold text-center text-[#1a1a1a]">Let's talk business!</div>
@@ -54,7 +48,7 @@ const StartScreen = () => (
 );
 
 // Centre: avatar + "One Dashboard to Manage all Your businesses" + Sign In / Start Building.
-const WelcomeScreen = () => (
+export const WelcomeScreen = () => (
   <div className="relative flex-1 flex flex-col pt-4">
     <Logo size="h-8 sm:h-10" />
     <img
@@ -76,7 +70,7 @@ const WelcomeScreen = () => (
 );
 
 // Right: "Choose Your Business Type" on a yellow panel + "confused?" quiz bar.
-const BusinessTypeScreen = () => (
+export const BusinessTypeScreen = () => (
   <div className="relative flex-1 flex flex-col pt-4">
     <Logo />
     <div className="absolute left-0 right-0 bottom-0 top-[23%] bg-[#F5C518] rounded-tl-[30px] flex flex-col px-2.5 pt-2.5 gap-0">
@@ -97,90 +91,3 @@ const BusinessTypeScreen = () => (
     </div>
   </div>
 );
-
-const FEATURES = [
-  {
-    icon: Rocket,
-    title: "Up and running in minutes",
-    desc: "Pick a service, upload your documents and you're done — we take it from there.",
-  },
-  {
-    icon: RefreshCw,
-    title: "Not sure where to start?",
-    desc: "Tell us about your business and our team will help you choose the right structure and services.",
-  },
-];
-
-const FocusSection = () => {
-  const navigate = useNavigate();
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: "-80px" });
-
-  return (
-    <section ref={ref} className="py-16 md:py-24" style={{ background: PAGE_BG }}>
-      <div className="max-w-[1600px] mx-auto px-6 md:px-12 grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
-        {/* Phones — on a white panel with a soft yellow circle and a dot grid (design) */}
-        <motion.div
-          initial={{ y: 40, opacity: 0 }}
-          animate={inView ? { y: 0, opacity: 1 } : {}}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-          className="relative rounded-3xl bg-white py-10 sm:py-14 flex items-center justify-center overflow-hidden"
-        >
-          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] max-w-[560px] aspect-square rounded-full bg-[#FFF3C4]/70 blur-[2px]" aria-hidden="true" />
-          <span
-            className="absolute right-[8%] top-[10%] w-24 h-16 opacity-60"
-            style={{ backgroundImage: "radial-gradient(#F5C518 1.2px, transparent 1.2px)", backgroundSize: "10px 10px" }}
-            aria-hidden="true"
-          />
-          <Phone className="relative -mr-3 translate-y-6">
-            <StartScreen />
-          </Phone>
-          <Phone tall className="relative z-10">
-            <WelcomeScreen />
-          </Phone>
-          <Phone className="relative -ml-3 translate-y-6">
-            <BusinessTypeScreen />
-          </Phone>
-        </motion.div>
-
-        {/* Pitch */}
-        <motion.div
-          initial={{ y: 30, opacity: 0 }}
-          animate={inView ? { y: 0, opacity: 1 } : {}}
-          transition={{ duration: 0.8, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-6"
-        >
-          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-[#1a1a1a] leading-tight">
-            Stay Focused on Your
-            <span className="block text-[#F5C518]">Business Goals</span>
-          </h2>
-          <p className="text-[#1a1a1a]/60 text-base md:text-lg leading-relaxed max-w-xl">
-            Leave the paperwork to us. Registrations, invoices, payments and compliance are handled by our
-            team and tracked in one app — so your time goes into growing your business.
-          </p>
-          <div className="space-y-4">
-            {FEATURES.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="group flex items-start gap-4">
-                <span className="w-11 h-11 flex-none rounded-xl bg-[#FFF3C4] flex items-center justify-center transition-colors duration-300 group-hover:bg-[#F5C518]">
-                  <Icon className="w-5 h-5 text-[#1a1a1a]" />
-                </span>
-                <div>
-                  <h3 className="text-base md:text-lg font-semibold text-[#1a1a1a]">{title}</h3>
-                  <p className="text-sm md:text-base text-[#1a1a1a]/55">{desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <button
-            onClick={() => navigate("/bizpoleone")}
-            className="px-6 py-3 rounded-full bg-[#F5C518] text-[#1a1a1a] text-sm md:text-base font-semibold shadow-lg shadow-[#F5C518]/30 hover:bg-[#e0b420] transition"
-          >
-            Explore Bizpole One →
-          </button>
-        </motion.div>
-      </div>
-    </section>
-  );
-};
-
-export default FocusSection;
